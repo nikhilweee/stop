@@ -1,0 +1,2411 @@
+{
+  "nodes": [
+    {
+      "architecture": "x86_64",
+      "burstbuffer_network_address": "",
+      "boards": 1,
+      "boot_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795191567
+      },
+      "tls_cert_last_renewal": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "cert_flags": [],
+      "cluster_name": "",
+      "cores": 32,
+      "specialized_cores": 0,
+      "cpu_binding": 0,
+      "cpu_load": 2,
+      "free_mem": {
+        "set": true,
+        "infinite": false,
+        "number": 251904
+      },
+      "cpus": 64,
+      "effective_cpus": 64,
+      "specialized_cpus": "",
+      "energy": {
+        "average_watts": 0,
+        "base_consumed_energy": 0,
+        "consumed_energy": 0,
+        "current_watts": {
+          "set": true,
+          "infinite": false,
+          "number": 0
+        },
+        "previous_consumed_energy": 0,
+        "last_collected": 0
+      },
+      "extra": "",
+      "features": [
+        "intel",
+        "core64",
+        "cpu"
+      ],
+      "active_features": [
+        "intel",
+        "core64",
+        "cpu"
+      ],
+      "gpu_spec": "",
+      "gres": "",
+      "gres_drained": "N/A",
+      "gres_used": "",
+      "instance_id": "",
+      "instance_type": "",
+      "last_busy": {
+        "set": true,
+        "infinite": false,
+        "number": 1795973477
+      },
+      "mcs_label": "",
+      "specialized_memory": 4096,
+      "name": "node001",
+      "next_state_after_reboot": [
+        "INVALID"
+      ],
+      "address": "node001",
+      "hostname": "node001",
+      "state": [
+        "IDLE"
+      ],
+      "operating_system": "Linux 6.1.0-27-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.1.115-1",
+      "owner": "",
+      "partitions": [
+        "cpu"
+      ],
+      "port": 6818,
+      "real_memory": 256000,
+      "res_cores_per_gpu": 0,
+      "comment": "",
+      "reason": "",
+      "reason_changed_at": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reason_set_by_user": "",
+      "resume_after": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reservation": "",
+      "suspend_time": {
+        "set": false,
+        "infinite": true,
+        "number": 0
+      },
+      "alloc_memory": 0,
+      "alloc_cpus": 0,
+      "alloc_idle_cpus": 64,
+      "tres_used": "",
+      "slurmd_start_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795972913
+      },
+      "sockets": 2,
+      "threads": 1,
+      "temporary_disk": 900000,
+      "weight": 1,
+      "topology": "",
+      "tres": "cpu=64,mem=256000M,billing=64",
+      "version": "26.05.4"
+    },
+    {
+      "architecture": "x86_64",
+      "burstbuffer_network_address": "",
+      "boards": 1,
+      "boot_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795191567
+      },
+      "tls_cert_last_renewal": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "cert_flags": [],
+      "cluster_name": "",
+      "cores": 32,
+      "specialized_cores": 0,
+      "cpu_binding": 0,
+      "cpu_load": 2380,
+      "free_mem": {
+        "set": true,
+        "infinite": false,
+        "number": 153600
+      },
+      "cpus": 64,
+      "effective_cpus": 64,
+      "specialized_cpus": "",
+      "energy": {
+        "average_watts": 0,
+        "base_consumed_energy": 0,
+        "consumed_energy": 0,
+        "current_watts": {
+          "set": true,
+          "infinite": false,
+          "number": 0
+        },
+        "previous_consumed_energy": 0,
+        "last_collected": 0
+      },
+      "extra": "",
+      "features": [
+        "intel",
+        "core64",
+        "cpu"
+      ],
+      "active_features": [
+        "intel",
+        "core64",
+        "cpu"
+      ],
+      "gpu_spec": "",
+      "gres": "",
+      "gres_drained": "N/A",
+      "gres_used": "",
+      "instance_id": "",
+      "instance_type": "",
+      "last_busy": {
+        "set": true,
+        "infinite": false,
+        "number": 1795973477
+      },
+      "mcs_label": "",
+      "specialized_memory": 4096,
+      "name": "node002",
+      "next_state_after_reboot": [
+        "INVALID"
+      ],
+      "address": "node002",
+      "hostname": "node002",
+      "state": [
+        "MIXED"
+      ],
+      "operating_system": "Linux 6.1.0-27-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.1.115-1",
+      "owner": "",
+      "partitions": [
+        "cpu"
+      ],
+      "port": 6818,
+      "real_memory": 256000,
+      "res_cores_per_gpu": 0,
+      "comment": "",
+      "reason": "",
+      "reason_changed_at": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reason_set_by_user": "",
+      "resume_after": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reservation": "",
+      "suspend_time": {
+        "set": false,
+        "infinite": true,
+        "number": 0
+      },
+      "alloc_memory": 98304,
+      "alloc_cpus": 24,
+      "alloc_idle_cpus": 40,
+      "tres_used": "cpu=24,mem=96G",
+      "slurmd_start_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795972913
+      },
+      "sockets": 2,
+      "threads": 1,
+      "temporary_disk": 900000,
+      "weight": 1,
+      "topology": "",
+      "tres": "cpu=64,mem=256000M,billing=64",
+      "version": "26.05.4"
+    },
+    {
+      "architecture": "x86_64",
+      "burstbuffer_network_address": "",
+      "boards": 1,
+      "boot_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795191567
+      },
+      "tls_cert_last_renewal": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "cert_flags": [],
+      "cluster_name": "",
+      "cores": 32,
+      "specialized_cores": 0,
+      "cpu_binding": 0,
+      "cpu_load": 3510,
+      "free_mem": {
+        "set": true,
+        "infinite": false,
+        "number": 104448
+      },
+      "cpus": 64,
+      "effective_cpus": 64,
+      "specialized_cpus": "",
+      "energy": {
+        "average_watts": 0,
+        "base_consumed_energy": 0,
+        "consumed_energy": 0,
+        "current_watts": {
+          "set": true,
+          "infinite": false,
+          "number": 0
+        },
+        "previous_consumed_energy": 0,
+        "last_collected": 0
+      },
+      "extra": "",
+      "features": [
+        "intel",
+        "core64",
+        "cpu"
+      ],
+      "active_features": [
+        "intel",
+        "core64",
+        "cpu"
+      ],
+      "gpu_spec": "",
+      "gres": "",
+      "gres_drained": "N/A",
+      "gres_used": "",
+      "instance_id": "",
+      "instance_type": "",
+      "last_busy": {
+        "set": true,
+        "infinite": false,
+        "number": 1795973477
+      },
+      "mcs_label": "",
+      "specialized_memory": 4096,
+      "name": "node003",
+      "next_state_after_reboot": [
+        "INVALID"
+      ],
+      "address": "node003",
+      "hostname": "node003",
+      "state": [
+        "MIXED"
+      ],
+      "operating_system": "Linux 6.1.0-27-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.1.115-1",
+      "owner": "",
+      "partitions": [
+        "cpu"
+      ],
+      "port": 6818,
+      "real_memory": 256000,
+      "res_cores_per_gpu": 0,
+      "comment": "",
+      "reason": "",
+      "reason_changed_at": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reason_set_by_user": "",
+      "resume_after": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reservation": "",
+      "suspend_time": {
+        "set": false,
+        "infinite": true,
+        "number": 0
+      },
+      "alloc_memory": 147456,
+      "alloc_cpus": 36,
+      "alloc_idle_cpus": 28,
+      "tres_used": "cpu=36,mem=144G",
+      "slurmd_start_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795972913
+      },
+      "sockets": 2,
+      "threads": 1,
+      "temporary_disk": 900000,
+      "weight": 1,
+      "topology": "",
+      "tres": "cpu=64,mem=256000M,billing=64",
+      "version": "26.05.4"
+    },
+    {
+      "architecture": "x86_64",
+      "burstbuffer_network_address": "",
+      "boards": 1,
+      "boot_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795191567
+      },
+      "tls_cert_last_renewal": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "cert_flags": [],
+      "cluster_name": "",
+      "cores": 32,
+      "specialized_cores": 0,
+      "cpu_binding": 0,
+      "cpu_load": 6402,
+      "free_mem": {
+        "set": true,
+        "infinite": false,
+        "number": 6144
+      },
+      "cpus": 64,
+      "effective_cpus": 64,
+      "specialized_cpus": "",
+      "energy": {
+        "average_watts": 0,
+        "base_consumed_energy": 0,
+        "consumed_energy": 0,
+        "current_watts": {
+          "set": true,
+          "infinite": false,
+          "number": 0
+        },
+        "previous_consumed_energy": 0,
+        "last_collected": 0
+      },
+      "extra": "",
+      "features": [
+        "intel",
+        "core64",
+        "cpu"
+      ],
+      "active_features": [
+        "intel",
+        "core64",
+        "cpu"
+      ],
+      "gpu_spec": "",
+      "gres": "",
+      "gres_drained": "N/A",
+      "gres_used": "",
+      "instance_id": "",
+      "instance_type": "",
+      "last_busy": {
+        "set": true,
+        "infinite": false,
+        "number": 1795973477
+      },
+      "mcs_label": "",
+      "specialized_memory": 4096,
+      "name": "node004",
+      "next_state_after_reboot": [
+        "INVALID"
+      ],
+      "address": "node004",
+      "hostname": "node004",
+      "state": [
+        "ALLOCATED"
+      ],
+      "operating_system": "Linux 6.1.0-27-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.1.115-1",
+      "owner": "",
+      "partitions": [
+        "cpu"
+      ],
+      "port": 6818,
+      "real_memory": 256000,
+      "res_cores_per_gpu": 0,
+      "comment": "",
+      "reason": "",
+      "reason_changed_at": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reason_set_by_user": "",
+      "resume_after": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reservation": "",
+      "suspend_time": {
+        "set": false,
+        "infinite": true,
+        "number": 0
+      },
+      "alloc_memory": 245760,
+      "alloc_cpus": 64,
+      "alloc_idle_cpus": 0,
+      "tres_used": "cpu=64,mem=240G",
+      "slurmd_start_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795972913
+      },
+      "sockets": 2,
+      "threads": 1,
+      "temporary_disk": 900000,
+      "weight": 1,
+      "topology": "",
+      "tres": "cpu=64,mem=256000M,billing=64",
+      "version": "26.05.4"
+    },
+    {
+      "architecture": "x86_64",
+      "burstbuffer_network_address": "",
+      "boards": 1,
+      "boot_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795191567
+      },
+      "tls_cert_last_renewal": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "cert_flags": [],
+      "cluster_name": "",
+      "cores": 32,
+      "specialized_cores": 0,
+      "cpu_binding": 0,
+      "cpu_load": 6377,
+      "free_mem": {
+        "set": true,
+        "infinite": false,
+        "number": 55296
+      },
+      "cpus": 64,
+      "effective_cpus": 64,
+      "specialized_cpus": "",
+      "energy": {
+        "average_watts": 0,
+        "base_consumed_energy": 0,
+        "consumed_energy": 0,
+        "current_watts": {
+          "set": true,
+          "infinite": false,
+          "number": 0
+        },
+        "previous_consumed_energy": 0,
+        "last_collected": 0
+      },
+      "extra": "",
+      "features": [
+        "intel",
+        "core64",
+        "cpu"
+      ],
+      "active_features": [
+        "intel",
+        "core64",
+        "cpu"
+      ],
+      "gpu_spec": "",
+      "gres": "",
+      "gres_drained": "N/A",
+      "gres_used": "",
+      "instance_id": "",
+      "instance_type": "",
+      "last_busy": {
+        "set": true,
+        "infinite": false,
+        "number": 1795973477
+      },
+      "mcs_label": "",
+      "specialized_memory": 4096,
+      "name": "node005",
+      "next_state_after_reboot": [
+        "INVALID"
+      ],
+      "address": "node005",
+      "hostname": "node005",
+      "state": [
+        "ALLOCATED"
+      ],
+      "operating_system": "Linux 6.1.0-27-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.1.115-1",
+      "owner": "",
+      "partitions": [
+        "cpu"
+      ],
+      "port": 6818,
+      "real_memory": 256000,
+      "res_cores_per_gpu": 0,
+      "comment": "",
+      "reason": "",
+      "reason_changed_at": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reason_set_by_user": "",
+      "resume_after": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reservation": "",
+      "suspend_time": {
+        "set": false,
+        "infinite": true,
+        "number": 0
+      },
+      "alloc_memory": 196608,
+      "alloc_cpus": 64,
+      "alloc_idle_cpus": 0,
+      "tres_used": "cpu=64,mem=192G",
+      "slurmd_start_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795972913
+      },
+      "sockets": 2,
+      "threads": 1,
+      "temporary_disk": 900000,
+      "weight": 1,
+      "topology": "",
+      "tres": "cpu=64,mem=256000M,billing=64",
+      "version": "26.05.4"
+    },
+    {
+      "architecture": "x86_64",
+      "burstbuffer_network_address": "",
+      "boards": 1,
+      "boot_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795191567
+      },
+      "tls_cert_last_renewal": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "cert_flags": [],
+      "cluster_name": "",
+      "cores": 32,
+      "specialized_cores": 0,
+      "cpu_binding": 0,
+      "cpu_load": 0,
+      "free_mem": {
+        "set": true,
+        "infinite": false,
+        "number": 251904
+      },
+      "cpus": 64,
+      "effective_cpus": 64,
+      "specialized_cpus": "",
+      "energy": {
+        "average_watts": 0,
+        "base_consumed_energy": 0,
+        "consumed_energy": 0,
+        "current_watts": {
+          "set": true,
+          "infinite": false,
+          "number": 0
+        },
+        "previous_consumed_energy": 0,
+        "last_collected": 0
+      },
+      "extra": "",
+      "features": [
+        "intel",
+        "core64",
+        "cpu"
+      ],
+      "active_features": [
+        "intel",
+        "core64",
+        "cpu"
+      ],
+      "gpu_spec": "",
+      "gres": "",
+      "gres_drained": "N/A",
+      "gres_used": "",
+      "instance_id": "",
+      "instance_type": "",
+      "last_busy": {
+        "set": true,
+        "infinite": false,
+        "number": 1795973477
+      },
+      "mcs_label": "",
+      "specialized_memory": 4096,
+      "name": "node006",
+      "next_state_after_reboot": [
+        "INVALID"
+      ],
+      "address": "node006",
+      "hostname": "node006",
+      "state": [
+        "IDLE"
+      ],
+      "operating_system": "Linux 6.1.0-27-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.1.115-1",
+      "owner": "",
+      "partitions": [
+        "cpu"
+      ],
+      "port": 6818,
+      "real_memory": 256000,
+      "res_cores_per_gpu": 0,
+      "comment": "",
+      "reason": "",
+      "reason_changed_at": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reason_set_by_user": "",
+      "resume_after": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reservation": "",
+      "suspend_time": {
+        "set": false,
+        "infinite": true,
+        "number": 0
+      },
+      "alloc_memory": 0,
+      "alloc_cpus": 0,
+      "alloc_idle_cpus": 64,
+      "tres_used": "",
+      "slurmd_start_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795972913
+      },
+      "sockets": 2,
+      "threads": 1,
+      "temporary_disk": 900000,
+      "weight": 1,
+      "topology": "",
+      "tres": "cpu=64,mem=256000M,billing=64",
+      "version": "26.05.4"
+    },
+    {
+      "architecture": "x86_64",
+      "burstbuffer_network_address": "",
+      "boards": 1,
+      "boot_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795191567
+      },
+      "tls_cert_last_renewal": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "cert_flags": [],
+      "cluster_name": "",
+      "cores": 32,
+      "specialized_cores": 0,
+      "cpu_binding": 0,
+      "cpu_load": 1,
+      "free_mem": {
+        "set": true,
+        "infinite": false,
+        "number": 251904
+      },
+      "cpus": 64,
+      "effective_cpus": 64,
+      "specialized_cpus": "",
+      "energy": {
+        "average_watts": 0,
+        "base_consumed_energy": 0,
+        "consumed_energy": 0,
+        "current_watts": {
+          "set": true,
+          "infinite": false,
+          "number": 0
+        },
+        "previous_consumed_energy": 0,
+        "last_collected": 0
+      },
+      "extra": "",
+      "features": [
+        "intel",
+        "core64",
+        "cpu"
+      ],
+      "active_features": [
+        "intel",
+        "core64",
+        "cpu"
+      ],
+      "gpu_spec": "",
+      "gres": "",
+      "gres_drained": "N/A",
+      "gres_used": "",
+      "instance_id": "",
+      "instance_type": "",
+      "last_busy": {
+        "set": true,
+        "infinite": false,
+        "number": 1795973477
+      },
+      "mcs_label": "",
+      "specialized_memory": 4096,
+      "name": "node007",
+      "next_state_after_reboot": [
+        "INVALID"
+      ],
+      "address": "node007",
+      "hostname": "node007",
+      "state": [
+        "IDLE",
+        "DRAIN"
+      ],
+      "operating_system": "Linux 6.1.0-27-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.1.115-1",
+      "owner": "",
+      "partitions": [
+        "cpu"
+      ],
+      "port": 6818,
+      "real_memory": 256000,
+      "res_cores_per_gpu": 0,
+      "comment": "",
+      "reason": "bad DIMM",
+      "reason_changed_at": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reason_set_by_user": "root",
+      "resume_after": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reservation": "",
+      "suspend_time": {
+        "set": false,
+        "infinite": true,
+        "number": 0
+      },
+      "alloc_memory": 0,
+      "alloc_cpus": 0,
+      "alloc_idle_cpus": 64,
+      "tres_used": "",
+      "slurmd_start_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795972913
+      },
+      "sockets": 2,
+      "threads": 1,
+      "temporary_disk": 900000,
+      "weight": 1,
+      "topology": "",
+      "tres": "cpu=64,mem=256000M,billing=64",
+      "version": "26.05.4"
+    },
+    {
+      "architecture": "x86_64",
+      "burstbuffer_network_address": "",
+      "boards": 1,
+      "boot_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795191567
+      },
+      "tls_cert_last_renewal": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "cert_flags": [],
+      "cluster_name": "",
+      "cores": 32,
+      "specialized_cores": 0,
+      "cpu_binding": 0,
+      "cpu_load": 0,
+      "free_mem": {
+        "set": true,
+        "infinite": false,
+        "number": 251904
+      },
+      "cpus": 64,
+      "effective_cpus": 64,
+      "specialized_cpus": "",
+      "energy": {
+        "average_watts": 0,
+        "base_consumed_energy": 0,
+        "consumed_energy": 0,
+        "current_watts": {
+          "set": true,
+          "infinite": false,
+          "number": 0
+        },
+        "previous_consumed_energy": 0,
+        "last_collected": 0
+      },
+      "extra": "",
+      "features": [
+        "intel",
+        "core64",
+        "cpu"
+      ],
+      "active_features": [
+        "intel",
+        "core64",
+        "cpu"
+      ],
+      "gpu_spec": "",
+      "gres": "",
+      "gres_drained": "N/A",
+      "gres_used": "",
+      "instance_id": "",
+      "instance_type": "",
+      "last_busy": {
+        "set": true,
+        "infinite": false,
+        "number": 1795973477
+      },
+      "mcs_label": "",
+      "specialized_memory": 4096,
+      "name": "node008",
+      "next_state_after_reboot": [
+        "INVALID"
+      ],
+      "address": "node008",
+      "hostname": "node008",
+      "state": [
+        "DOWN",
+        "NOT_RESPONDING"
+      ],
+      "operating_system": "Linux 6.1.0-27-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.1.115-1",
+      "owner": "",
+      "partitions": [
+        "cpu"
+      ],
+      "port": 6818,
+      "real_memory": 256000,
+      "res_cores_per_gpu": 0,
+      "comment": "",
+      "reason": "Not responding",
+      "reason_changed_at": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reason_set_by_user": "root",
+      "resume_after": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reservation": "",
+      "suspend_time": {
+        "set": false,
+        "infinite": true,
+        "number": 0
+      },
+      "alloc_memory": 0,
+      "alloc_cpus": 0,
+      "alloc_idle_cpus": 64,
+      "tres_used": "",
+      "slurmd_start_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795972913
+      },
+      "sockets": 2,
+      "threads": 1,
+      "temporary_disk": 900000,
+      "weight": 1,
+      "topology": "",
+      "tres": "cpu=64,mem=256000M,billing=64",
+      "version": "26.05.4"
+    },
+    {
+      "architecture": "x86_64",
+      "burstbuffer_network_address": "",
+      "boards": 1,
+      "boot_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795191567
+      },
+      "tls_cert_last_renewal": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "cert_flags": [],
+      "cluster_name": "",
+      "cores": 32,
+      "specialized_cores": 0,
+      "cpu_binding": 0,
+      "cpu_load": 1530,
+      "free_mem": {
+        "set": true,
+        "infinite": false,
+        "number": 376832
+      },
+      "cpus": 64,
+      "effective_cpus": 64,
+      "specialized_cpus": "",
+      "energy": {
+        "average_watts": 0,
+        "base_consumed_energy": 0,
+        "consumed_energy": 0,
+        "current_watts": {
+          "set": true,
+          "infinite": false,
+          "number": 0
+        },
+        "previous_consumed_energy": 0,
+        "last_collected": 0
+      },
+      "extra": "",
+      "features": [
+        "intel",
+        "core64",
+        "gpu",
+        "l40s"
+      ],
+      "active_features": [
+        "intel",
+        "core64",
+        "gpu",
+        "l40s"
+      ],
+      "gpu_spec": "",
+      "gres": "gpu:l40s:4(S:0-1)",
+      "gres_drained": "N/A",
+      "gres_used": "gpu:l40s:2(IDX:0-1)",
+      "instance_id": "",
+      "instance_type": "",
+      "last_busy": {
+        "set": true,
+        "infinite": false,
+        "number": 1795973477
+      },
+      "mcs_label": "",
+      "specialized_memory": 4096,
+      "name": "node009",
+      "next_state_after_reboot": [
+        "INVALID"
+      ],
+      "address": "node009",
+      "hostname": "node009",
+      "state": [
+        "MIXED"
+      ],
+      "operating_system": "Linux 6.1.0-27-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.1.115-1",
+      "owner": "",
+      "partitions": [
+        "gpu"
+      ],
+      "port": 6818,
+      "real_memory": 512000,
+      "res_cores_per_gpu": 0,
+      "comment": "",
+      "reason": "",
+      "reason_changed_at": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reason_set_by_user": "",
+      "resume_after": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reservation": "",
+      "suspend_time": {
+        "set": false,
+        "infinite": true,
+        "number": 0
+      },
+      "alloc_memory": 131072,
+      "alloc_cpus": 16,
+      "alloc_idle_cpus": 48,
+      "tres_used": "cpu=16,mem=128G",
+      "slurmd_start_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795972913
+      },
+      "sockets": 2,
+      "threads": 1,
+      "temporary_disk": 900000,
+      "weight": 1,
+      "topology": "",
+      "tres": "cpu=64,mem=512000M,billing=64,gres/gpu=4",
+      "version": "26.05.4"
+    },
+    {
+      "architecture": "x86_64",
+      "burstbuffer_network_address": "",
+      "boards": 1,
+      "boot_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795191567
+      },
+      "tls_cert_last_renewal": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "cert_flags": [],
+      "cluster_name": "",
+      "cores": 32,
+      "specialized_cores": 0,
+      "cpu_binding": 0,
+      "cpu_load": 6011,
+      "free_mem": {
+        "set": true,
+        "infinite": false,
+        "number": 16384
+      },
+      "cpus": 64,
+      "effective_cpus": 64,
+      "specialized_cpus": "",
+      "energy": {
+        "average_watts": 0,
+        "base_consumed_energy": 0,
+        "consumed_energy": 0,
+        "current_watts": {
+          "set": true,
+          "infinite": false,
+          "number": 0
+        },
+        "previous_consumed_energy": 0,
+        "last_collected": 0
+      },
+      "extra": "",
+      "features": [
+        "intel",
+        "core64",
+        "gpu",
+        "l40s"
+      ],
+      "active_features": [
+        "intel",
+        "core64",
+        "gpu",
+        "l40s"
+      ],
+      "gpu_spec": "",
+      "gres": "gpu:l40s:4(S:0-1)",
+      "gres_drained": "N/A",
+      "gres_used": "gpu:l40s:4(IDX:0-3)",
+      "instance_id": "",
+      "instance_type": "",
+      "last_busy": {
+        "set": true,
+        "infinite": false,
+        "number": 1795973477
+      },
+      "mcs_label": "",
+      "specialized_memory": 4096,
+      "name": "node010",
+      "next_state_after_reboot": [
+        "INVALID"
+      ],
+      "address": "node010",
+      "hostname": "node010",
+      "state": [
+        "ALLOCATED"
+      ],
+      "operating_system": "Linux 6.1.0-27-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.1.115-1",
+      "owner": "",
+      "partitions": [
+        "gpu"
+      ],
+      "port": 6818,
+      "real_memory": 512000,
+      "res_cores_per_gpu": 0,
+      "comment": "",
+      "reason": "",
+      "reason_changed_at": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reason_set_by_user": "",
+      "resume_after": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reservation": "",
+      "suspend_time": {
+        "set": false,
+        "infinite": true,
+        "number": 0
+      },
+      "alloc_memory": 491520,
+      "alloc_cpus": 64,
+      "alloc_idle_cpus": 0,
+      "tres_used": "cpu=64,mem=480G",
+      "slurmd_start_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795972913
+      },
+      "sockets": 2,
+      "threads": 1,
+      "temporary_disk": 900000,
+      "weight": 1,
+      "topology": "",
+      "tres": "cpu=64,mem=512000M,billing=64,gres/gpu=4",
+      "version": "26.05.4"
+    },
+    {
+      "architecture": "x86_64",
+      "burstbuffer_network_address": "",
+      "boards": 1,
+      "boot_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795191567
+      },
+      "tls_cert_last_renewal": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "cert_flags": [],
+      "cluster_name": "",
+      "cores": 32,
+      "specialized_cores": 0,
+      "cpu_binding": 0,
+      "cpu_load": 3,
+      "free_mem": {
+        "set": true,
+        "infinite": false,
+        "number": 507904
+      },
+      "cpus": 64,
+      "effective_cpus": 64,
+      "specialized_cpus": "",
+      "energy": {
+        "average_watts": 0,
+        "base_consumed_energy": 0,
+        "consumed_energy": 0,
+        "current_watts": {
+          "set": true,
+          "infinite": false,
+          "number": 0
+        },
+        "previous_consumed_energy": 0,
+        "last_collected": 0
+      },
+      "extra": "",
+      "features": [
+        "intel",
+        "core64",
+        "gpu",
+        "l40s"
+      ],
+      "active_features": [
+        "intel",
+        "core64",
+        "gpu",
+        "l40s"
+      ],
+      "gpu_spec": "",
+      "gres": "gpu:l40s:4(S:0-1)",
+      "gres_drained": "N/A",
+      "gres_used": "gpu:l40s:0(IDX:N/A)",
+      "instance_id": "",
+      "instance_type": "",
+      "last_busy": {
+        "set": true,
+        "infinite": false,
+        "number": 1795973477
+      },
+      "mcs_label": "",
+      "specialized_memory": 4096,
+      "name": "node011",
+      "next_state_after_reboot": [
+        "INVALID"
+      ],
+      "address": "node011",
+      "hostname": "node011",
+      "state": [
+        "IDLE"
+      ],
+      "operating_system": "Linux 6.1.0-27-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.1.115-1",
+      "owner": "",
+      "partitions": [
+        "gpu"
+      ],
+      "port": 6818,
+      "real_memory": 512000,
+      "res_cores_per_gpu": 0,
+      "comment": "",
+      "reason": "",
+      "reason_changed_at": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reason_set_by_user": "",
+      "resume_after": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reservation": "",
+      "suspend_time": {
+        "set": false,
+        "infinite": true,
+        "number": 0
+      },
+      "alloc_memory": 0,
+      "alloc_cpus": 0,
+      "alloc_idle_cpus": 64,
+      "tres_used": "",
+      "slurmd_start_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795972913
+      },
+      "sockets": 2,
+      "threads": 1,
+      "temporary_disk": 900000,
+      "weight": 1,
+      "topology": "",
+      "tres": "cpu=64,mem=512000M,billing=64,gres/gpu=4",
+      "version": "26.05.4"
+    },
+    {
+      "architecture": "x86_64",
+      "burstbuffer_network_address": "",
+      "boards": 1,
+      "boot_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795191567
+      },
+      "tls_cert_last_renewal": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "cert_flags": [],
+      "cluster_name": "",
+      "cores": 32,
+      "specialized_cores": 0,
+      "cpu_binding": 0,
+      "cpu_load": 790,
+      "free_mem": {
+        "set": true,
+        "infinite": false,
+        "number": 442368
+      },
+      "cpus": 64,
+      "effective_cpus": 64,
+      "specialized_cpus": "",
+      "energy": {
+        "average_watts": 0,
+        "base_consumed_energy": 0,
+        "consumed_energy": 0,
+        "current_watts": {
+          "set": true,
+          "infinite": false,
+          "number": 0
+        },
+        "previous_consumed_energy": 0,
+        "last_collected": 0
+      },
+      "extra": "",
+      "features": [
+        "intel",
+        "core64",
+        "gpu",
+        "l40s"
+      ],
+      "active_features": [
+        "intel",
+        "core64",
+        "gpu",
+        "l40s"
+      ],
+      "gpu_spec": "",
+      "gres": "gpu:l40s:4(S:0-1)",
+      "gres_drained": "N/A",
+      "gres_used": "gpu:l40s:1(IDX:0)",
+      "instance_id": "",
+      "instance_type": "",
+      "last_busy": {
+        "set": true,
+        "infinite": false,
+        "number": 1795973477
+      },
+      "mcs_label": "",
+      "specialized_memory": 4096,
+      "name": "node012",
+      "next_state_after_reboot": [
+        "INVALID"
+      ],
+      "address": "node012",
+      "hostname": "node012",
+      "state": [
+        "MIXED"
+      ],
+      "operating_system": "Linux 6.1.0-27-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.1.115-1",
+      "owner": "",
+      "partitions": [
+        "gpu"
+      ],
+      "port": 6818,
+      "real_memory": 512000,
+      "res_cores_per_gpu": 0,
+      "comment": "",
+      "reason": "",
+      "reason_changed_at": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reason_set_by_user": "",
+      "resume_after": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reservation": "",
+      "suspend_time": {
+        "set": false,
+        "infinite": true,
+        "number": 0
+      },
+      "alloc_memory": 65536,
+      "alloc_cpus": 8,
+      "alloc_idle_cpus": 56,
+      "tres_used": "cpu=8,mem=64G",
+      "slurmd_start_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795972913
+      },
+      "sockets": 2,
+      "threads": 1,
+      "temporary_disk": 900000,
+      "weight": 1,
+      "topology": "",
+      "tres": "cpu=64,mem=512000M,billing=64,gres/gpu=4",
+      "version": "26.05.4"
+    },
+    {
+      "architecture": "x86_64",
+      "burstbuffer_network_address": "",
+      "boards": 1,
+      "boot_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795191567
+      },
+      "tls_cert_last_renewal": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "cert_flags": [],
+      "cluster_name": "",
+      "cores": 32,
+      "specialized_cores": 0,
+      "cpu_binding": 0,
+      "cpu_load": 5888,
+      "free_mem": {
+        "set": true,
+        "infinite": false,
+        "number": 98304
+      },
+      "cpus": 64,
+      "effective_cpus": 64,
+      "specialized_cpus": "",
+      "energy": {
+        "average_watts": 0,
+        "base_consumed_energy": 0,
+        "consumed_energy": 0,
+        "current_watts": {
+          "set": true,
+          "infinite": false,
+          "number": 0
+        },
+        "previous_consumed_energy": 0,
+        "last_collected": 0
+      },
+      "extra": "",
+      "features": [
+        "intel",
+        "core64",
+        "gpu",
+        "a100"
+      ],
+      "active_features": [
+        "intel",
+        "core64",
+        "gpu",
+        "a100"
+      ],
+      "gpu_spec": "",
+      "gres": "gpu:a100:4(S:0-1)",
+      "gres_drained": "N/A",
+      "gres_used": "gpu:a100:4(IDX:0-3)",
+      "instance_id": "",
+      "instance_type": "",
+      "last_busy": {
+        "set": true,
+        "infinite": false,
+        "number": 1795973477
+      },
+      "mcs_label": "",
+      "specialized_memory": 4096,
+      "name": "node013",
+      "next_state_after_reboot": [
+        "INVALID"
+      ],
+      "address": "node013",
+      "hostname": "node013",
+      "state": [
+        "ALLOCATED"
+      ],
+      "operating_system": "Linux 6.1.0-27-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.1.115-1",
+      "owner": "",
+      "partitions": [
+        "gpu"
+      ],
+      "port": 6818,
+      "real_memory": 512000,
+      "res_cores_per_gpu": 0,
+      "comment": "",
+      "reason": "",
+      "reason_changed_at": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reason_set_by_user": "",
+      "resume_after": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reservation": "",
+      "suspend_time": {
+        "set": false,
+        "infinite": true,
+        "number": 0
+      },
+      "alloc_memory": 409600,
+      "alloc_cpus": 64,
+      "alloc_idle_cpus": 0,
+      "tres_used": "cpu=64,mem=400G",
+      "slurmd_start_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795972913
+      },
+      "sockets": 2,
+      "threads": 1,
+      "temporary_disk": 900000,
+      "weight": 1,
+      "topology": "",
+      "tres": "cpu=64,mem=512000M,billing=64,gres/gpu=4",
+      "version": "26.05.4"
+    },
+    {
+      "architecture": "x86_64",
+      "burstbuffer_network_address": "",
+      "boards": 1,
+      "boot_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795191567
+      },
+      "tls_cert_last_renewal": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "cert_flags": [],
+      "cluster_name": "",
+      "cores": 32,
+      "specialized_cores": 0,
+      "cpu_binding": 0,
+      "cpu_load": 3120,
+      "free_mem": {
+        "set": true,
+        "infinite": false,
+        "number": 245760
+      },
+      "cpus": 64,
+      "effective_cpus": 64,
+      "specialized_cpus": "",
+      "energy": {
+        "average_watts": 0,
+        "base_consumed_energy": 0,
+        "consumed_energy": 0,
+        "current_watts": {
+          "set": true,
+          "infinite": false,
+          "number": 0
+        },
+        "previous_consumed_energy": 0,
+        "last_collected": 0
+      },
+      "extra": "",
+      "features": [
+        "intel",
+        "core64",
+        "gpu",
+        "a100"
+      ],
+      "active_features": [
+        "intel",
+        "core64",
+        "gpu",
+        "a100"
+      ],
+      "gpu_spec": "",
+      "gres": "gpu:a100:4(S:0-1)",
+      "gres_drained": "N/A",
+      "gres_used": "gpu:a100:2(IDX:0,2)",
+      "instance_id": "",
+      "instance_type": "",
+      "last_busy": {
+        "set": true,
+        "infinite": false,
+        "number": 1795973477
+      },
+      "mcs_label": "",
+      "specialized_memory": 4096,
+      "name": "node014",
+      "next_state_after_reboot": [
+        "INVALID"
+      ],
+      "address": "node014",
+      "hostname": "node014",
+      "state": [
+        "MIXED"
+      ],
+      "operating_system": "Linux 6.1.0-27-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.1.115-1",
+      "owner": "",
+      "partitions": [
+        "gpu"
+      ],
+      "port": 6818,
+      "real_memory": 512000,
+      "res_cores_per_gpu": 0,
+      "comment": "",
+      "reason": "",
+      "reason_changed_at": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reason_set_by_user": "",
+      "resume_after": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reservation": "",
+      "suspend_time": {
+        "set": false,
+        "infinite": true,
+        "number": 0
+      },
+      "alloc_memory": 262144,
+      "alloc_cpus": 32,
+      "alloc_idle_cpus": 32,
+      "tres_used": "cpu=32,mem=256G",
+      "slurmd_start_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795972913
+      },
+      "sockets": 2,
+      "threads": 1,
+      "temporary_disk": 900000,
+      "weight": 1,
+      "topology": "",
+      "tres": "cpu=64,mem=512000M,billing=64,gres/gpu=4",
+      "version": "26.05.4"
+    },
+    {
+      "architecture": "x86_64",
+      "burstbuffer_network_address": "",
+      "boards": 1,
+      "boot_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795191567
+      },
+      "tls_cert_last_renewal": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "cert_flags": [],
+      "cluster_name": "",
+      "cores": 32,
+      "specialized_cores": 0,
+      "cpu_binding": 0,
+      "cpu_load": 1601,
+      "free_mem": {
+        "set": true,
+        "infinite": false,
+        "number": 376832
+      },
+      "cpus": 64,
+      "effective_cpus": 64,
+      "specialized_cpus": "",
+      "energy": {
+        "average_watts": 0,
+        "base_consumed_energy": 0,
+        "consumed_energy": 0,
+        "current_watts": {
+          "set": true,
+          "infinite": false,
+          "number": 0
+        },
+        "previous_consumed_energy": 0,
+        "last_collected": 0
+      },
+      "extra": "",
+      "features": [
+        "intel",
+        "core64",
+        "gpu",
+        "a100"
+      ],
+      "active_features": [
+        "intel",
+        "core64",
+        "gpu",
+        "a100"
+      ],
+      "gpu_spec": "",
+      "gres": "gpu:a100:4(S:0-1)",
+      "gres_drained": "N/A",
+      "gres_used": "gpu:a100:1(IDX:3)",
+      "instance_id": "",
+      "instance_type": "",
+      "last_busy": {
+        "set": true,
+        "infinite": false,
+        "number": 1795973477
+      },
+      "mcs_label": "",
+      "specialized_memory": 4096,
+      "name": "node015",
+      "next_state_after_reboot": [
+        "INVALID"
+      ],
+      "address": "node015",
+      "hostname": "node015",
+      "state": [
+        "MIXED",
+        "PLANNED"
+      ],
+      "operating_system": "Linux 6.1.0-27-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.1.115-1",
+      "owner": "",
+      "partitions": [
+        "gpu"
+      ],
+      "port": 6818,
+      "real_memory": 512000,
+      "res_cores_per_gpu": 0,
+      "comment": "",
+      "reason": "",
+      "reason_changed_at": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reason_set_by_user": "",
+      "resume_after": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reservation": "",
+      "suspend_time": {
+        "set": false,
+        "infinite": true,
+        "number": 0
+      },
+      "alloc_memory": 131072,
+      "alloc_cpus": 16,
+      "alloc_idle_cpus": 48,
+      "tres_used": "cpu=16,mem=128G",
+      "slurmd_start_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795972913
+      },
+      "sockets": 2,
+      "threads": 1,
+      "temporary_disk": 900000,
+      "weight": 1,
+      "topology": "",
+      "tres": "cpu=64,mem=512000M,billing=64,gres/gpu=4",
+      "version": "26.05.4"
+    },
+    {
+      "architecture": "x86_64",
+      "burstbuffer_network_address": "",
+      "boards": 1,
+      "boot_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795191567
+      },
+      "tls_cert_last_renewal": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "cert_flags": [],
+      "cluster_name": "",
+      "cores": 32,
+      "specialized_cores": 0,
+      "cpu_binding": 0,
+      "cpu_load": 0,
+      "free_mem": {
+        "set": true,
+        "infinite": false,
+        "number": 507904
+      },
+      "cpus": 64,
+      "effective_cpus": 64,
+      "specialized_cpus": "",
+      "energy": {
+        "average_watts": 0,
+        "base_consumed_energy": 0,
+        "consumed_energy": 0,
+        "current_watts": {
+          "set": true,
+          "infinite": false,
+          "number": 0
+        },
+        "previous_consumed_energy": 0,
+        "last_collected": 0
+      },
+      "extra": "",
+      "features": [
+        "intel",
+        "core64",
+        "gpu",
+        "a100"
+      ],
+      "active_features": [
+        "intel",
+        "core64",
+        "gpu",
+        "a100"
+      ],
+      "gpu_spec": "",
+      "gres": "gpu:a100:4(S:0-1)",
+      "gres_drained": "N/A",
+      "gres_used": "gpu:a100:0(IDX:N/A)",
+      "instance_id": "",
+      "instance_type": "",
+      "last_busy": {
+        "set": true,
+        "infinite": false,
+        "number": 1795973477
+      },
+      "mcs_label": "",
+      "specialized_memory": 4096,
+      "name": "node016",
+      "next_state_after_reboot": [
+        "INVALID"
+      ],
+      "address": "node016",
+      "hostname": "node016",
+      "state": [
+        "IDLE",
+        "DRAIN"
+      ],
+      "operating_system": "Linux 6.1.0-27-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.1.115-1",
+      "owner": "",
+      "partitions": [
+        "gpu"
+      ],
+      "port": 6818,
+      "real_memory": 512000,
+      "res_cores_per_gpu": 0,
+      "comment": "",
+      "reason": "GPU 2 XID 79",
+      "reason_changed_at": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reason_set_by_user": "root",
+      "resume_after": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reservation": "",
+      "suspend_time": {
+        "set": false,
+        "infinite": true,
+        "number": 0
+      },
+      "alloc_memory": 0,
+      "alloc_cpus": 0,
+      "alloc_idle_cpus": 64,
+      "tres_used": "",
+      "slurmd_start_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795972913
+      },
+      "sockets": 2,
+      "threads": 1,
+      "temporary_disk": 900000,
+      "weight": 1,
+      "topology": "",
+      "tres": "cpu=64,mem=512000M,billing=64,gres/gpu=4",
+      "version": "26.05.4"
+    },
+    {
+      "architecture": "x86_64",
+      "burstbuffer_network_address": "",
+      "boards": 1,
+      "boot_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795191567
+      },
+      "tls_cert_last_renewal": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "cert_flags": [],
+      "cluster_name": "",
+      "cores": 56,
+      "specialized_cores": 0,
+      "cpu_binding": 0,
+      "cpu_load": 1688,
+      "free_mem": {
+        "set": true,
+        "infinite": false,
+        "number": 1912832
+      },
+      "cpus": 112,
+      "effective_cpus": 112,
+      "specialized_cpus": "",
+      "energy": {
+        "average_watts": 0,
+        "base_consumed_energy": 0,
+        "consumed_energy": 0,
+        "current_watts": {
+          "set": true,
+          "infinite": false,
+          "number": 0
+        },
+        "previous_consumed_energy": 0,
+        "last_collected": 0
+      },
+      "extra": "",
+      "features": [
+        "intel",
+        "core112",
+        "gpu",
+        "h100"
+      ],
+      "active_features": [
+        "intel",
+        "core112",
+        "gpu",
+        "h100"
+      ],
+      "gpu_spec": "",
+      "gres": "gpu:h100:8(S:0-1)",
+      "gres_drained": "N/A",
+      "gres_used": "gpu:h100:2(IDX:0-1)",
+      "instance_id": "",
+      "instance_type": "",
+      "last_busy": {
+        "set": true,
+        "infinite": false,
+        "number": 1795973477
+      },
+      "mcs_label": "",
+      "specialized_memory": 4096,
+      "name": "node017",
+      "next_state_after_reboot": [
+        "INVALID"
+      ],
+      "address": "node017",
+      "hostname": "node017",
+      "state": [
+        "MIXED"
+      ],
+      "operating_system": "Linux 6.1.0-27-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.1.115-1",
+      "owner": "",
+      "partitions": [
+        "gpu",
+        "gpu-large"
+      ],
+      "port": 6818,
+      "real_memory": 2048000,
+      "res_cores_per_gpu": 0,
+      "comment": "",
+      "reason": "",
+      "reason_changed_at": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reason_set_by_user": "",
+      "resume_after": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reservation": "",
+      "suspend_time": {
+        "set": false,
+        "infinite": true,
+        "number": 0
+      },
+      "alloc_memory": 131072,
+      "alloc_cpus": 16,
+      "alloc_idle_cpus": 96,
+      "tres_used": "cpu=16,mem=128G",
+      "slurmd_start_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795972913
+      },
+      "sockets": 2,
+      "threads": 1,
+      "temporary_disk": 900000,
+      "weight": 1,
+      "topology": "",
+      "tres": "cpu=112,mem=2048000M,billing=112,gres/gpu=8",
+      "version": "26.05.4"
+    },
+    {
+      "architecture": "x86_64",
+      "burstbuffer_network_address": "",
+      "boards": 1,
+      "boot_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795191567
+      },
+      "tls_cert_last_renewal": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "cert_flags": [],
+      "cluster_name": "",
+      "cores": 56,
+      "specialized_cores": 0,
+      "cpu_binding": 0,
+      "cpu_load": 10940,
+      "free_mem": {
+        "set": true,
+        "infinite": false,
+        "number": 208896
+      },
+      "cpus": 112,
+      "effective_cpus": 112,
+      "specialized_cpus": "",
+      "energy": {
+        "average_watts": 0,
+        "base_consumed_energy": 0,
+        "consumed_energy": 0,
+        "current_watts": {
+          "set": true,
+          "infinite": false,
+          "number": 0
+        },
+        "previous_consumed_energy": 0,
+        "last_collected": 0
+      },
+      "extra": "",
+      "features": [
+        "intel",
+        "core112",
+        "gpu",
+        "h100"
+      ],
+      "active_features": [
+        "intel",
+        "core112",
+        "gpu",
+        "h100"
+      ],
+      "gpu_spec": "",
+      "gres": "gpu:h100:8(S:0-1)",
+      "gres_drained": "N/A",
+      "gres_used": "gpu:h100:8(IDX:0-7)",
+      "instance_id": "",
+      "instance_type": "",
+      "last_busy": {
+        "set": true,
+        "infinite": false,
+        "number": 1795973477
+      },
+      "mcs_label": "",
+      "specialized_memory": 4096,
+      "name": "node018",
+      "next_state_after_reboot": [
+        "INVALID"
+      ],
+      "address": "node018",
+      "hostname": "node018",
+      "state": [
+        "ALLOCATED"
+      ],
+      "operating_system": "Linux 6.1.0-27-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.1.115-1",
+      "owner": "",
+      "partitions": [
+        "gpu",
+        "gpu-large"
+      ],
+      "port": 6818,
+      "real_memory": 2048000,
+      "res_cores_per_gpu": 0,
+      "comment": "",
+      "reason": "",
+      "reason_changed_at": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reason_set_by_user": "",
+      "resume_after": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reservation": "",
+      "suspend_time": {
+        "set": false,
+        "infinite": true,
+        "number": 0
+      },
+      "alloc_memory": 1835008,
+      "alloc_cpus": 112,
+      "alloc_idle_cpus": 0,
+      "tres_used": "cpu=112,mem=1792G",
+      "slurmd_start_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795972913
+      },
+      "sockets": 2,
+      "threads": 1,
+      "temporary_disk": 900000,
+      "weight": 1,
+      "topology": "",
+      "tres": "cpu=112,mem=2048000M,billing=112,gres/gpu=8",
+      "version": "26.05.4"
+    },
+    {
+      "architecture": "x86_64",
+      "burstbuffer_network_address": "",
+      "boards": 1,
+      "boot_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795191567
+      },
+      "tls_cert_last_renewal": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "cert_flags": [],
+      "cluster_name": "",
+      "cores": 56,
+      "specialized_cores": 0,
+      "cpu_binding": 0,
+      "cpu_load": 5420,
+      "free_mem": {
+        "set": true,
+        "infinite": false,
+        "number": 995328
+      },
+      "cpus": 112,
+      "effective_cpus": 112,
+      "specialized_cpus": "",
+      "energy": {
+        "average_watts": 0,
+        "base_consumed_energy": 0,
+        "consumed_energy": 0,
+        "current_watts": {
+          "set": true,
+          "infinite": false,
+          "number": 0
+        },
+        "previous_consumed_energy": 0,
+        "last_collected": 0
+      },
+      "extra": "",
+      "features": [
+        "intel",
+        "core112",
+        "gpu",
+        "h100"
+      ],
+      "active_features": [
+        "intel",
+        "core112",
+        "gpu",
+        "h100"
+      ],
+      "gpu_spec": "",
+      "gres": "gpu:h100:8(S:0-1)",
+      "gres_drained": "N/A",
+      "gres_used": "gpu:h100:4(IDX:0-3)",
+      "instance_id": "",
+      "instance_type": "",
+      "last_busy": {
+        "set": true,
+        "infinite": false,
+        "number": 1795973477
+      },
+      "mcs_label": "",
+      "specialized_memory": 4096,
+      "name": "node019",
+      "next_state_after_reboot": [
+        "INVALID"
+      ],
+      "address": "node019",
+      "hostname": "node019",
+      "state": [
+        "MIXED"
+      ],
+      "operating_system": "Linux 6.1.0-27-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.1.115-1",
+      "owner": "",
+      "partitions": [
+        "gpu",
+        "gpu-large"
+      ],
+      "port": 6818,
+      "real_memory": 2048000,
+      "res_cores_per_gpu": 0,
+      "comment": "",
+      "reason": "",
+      "reason_changed_at": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reason_set_by_user": "",
+      "resume_after": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reservation": "",
+      "suspend_time": {
+        "set": false,
+        "infinite": true,
+        "number": 0
+      },
+      "alloc_memory": 1048576,
+      "alloc_cpus": 56,
+      "alloc_idle_cpus": 56,
+      "tres_used": "cpu=56,mem=1024G",
+      "slurmd_start_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795972913
+      },
+      "sockets": 2,
+      "threads": 1,
+      "temporary_disk": 900000,
+      "weight": 1,
+      "topology": "",
+      "tres": "cpu=112,mem=2048000M,billing=112,gres/gpu=8",
+      "version": "26.05.4"
+    },
+    {
+      "architecture": "x86_64",
+      "burstbuffer_network_address": "",
+      "boards": 1,
+      "boot_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795191567
+      },
+      "tls_cert_last_renewal": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "cert_flags": [],
+      "cluster_name": "",
+      "cores": 56,
+      "specialized_cores": 0,
+      "cpu_binding": 0,
+      "cpu_load": 4,
+      "free_mem": {
+        "set": true,
+        "infinite": false,
+        "number": 2043904
+      },
+      "cpus": 112,
+      "effective_cpus": 112,
+      "specialized_cpus": "",
+      "energy": {
+        "average_watts": 0,
+        "base_consumed_energy": 0,
+        "consumed_energy": 0,
+        "current_watts": {
+          "set": true,
+          "infinite": false,
+          "number": 0
+        },
+        "previous_consumed_energy": 0,
+        "last_collected": 0
+      },
+      "extra": "",
+      "features": [
+        "intel",
+        "core112",
+        "gpu",
+        "h100"
+      ],
+      "active_features": [
+        "intel",
+        "core112",
+        "gpu",
+        "h100"
+      ],
+      "gpu_spec": "",
+      "gres": "gpu:h100:8(S:0-1)",
+      "gres_drained": "N/A",
+      "gres_used": "gpu:h100:0(IDX:N/A)",
+      "instance_id": "",
+      "instance_type": "",
+      "last_busy": {
+        "set": true,
+        "infinite": false,
+        "number": 1795973477
+      },
+      "mcs_label": "",
+      "specialized_memory": 4096,
+      "name": "node020",
+      "next_state_after_reboot": [
+        "INVALID"
+      ],
+      "address": "node020",
+      "hostname": "node020",
+      "state": [
+        "IDLE"
+      ],
+      "operating_system": "Linux 6.1.0-27-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.1.115-1",
+      "owner": "",
+      "partitions": [
+        "gpu",
+        "gpu-large"
+      ],
+      "port": 6818,
+      "real_memory": 2048000,
+      "res_cores_per_gpu": 0,
+      "comment": "",
+      "reason": "",
+      "reason_changed_at": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reason_set_by_user": "",
+      "resume_after": {
+        "set": true,
+        "infinite": false,
+        "number": 0
+      },
+      "reservation": "",
+      "suspend_time": {
+        "set": false,
+        "infinite": true,
+        "number": 0
+      },
+      "alloc_memory": 0,
+      "alloc_cpus": 0,
+      "alloc_idle_cpus": 112,
+      "tres_used": "",
+      "slurmd_start_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1795972913
+      },
+      "sockets": 2,
+      "threads": 1,
+      "temporary_disk": 900000,
+      "weight": 1,
+      "topology": "",
+      "tres": "cpu=112,mem=2048000M,billing=112,gres/gpu=8",
+      "version": "26.05.4"
+    }
+  ],
+  "last_update": {
+    "set": true,
+    "infinite": false,
+    "number": 1796408337
+  },
+  "meta": {
+    "plugin": {
+      "type": "",
+      "name": "",
+      "data_parser": "data_parser/v0.0.45",
+      "accounting_storage": "accounting_storage/slurmdbd"
+    },
+    "client": {
+      "source": "",
+      "user": "alice",
+      "group": "users"
+    },
+    "command": [
+      "scontrol",
+      "show",
+      "nodes",
+      "--json"
+    ],
+    "slurm": {
+      "version": {
+        "major": "26",
+        "micro": "4",
+        "minor": "05"
+      },
+      "release": "26.05.4",
+      "cluster": "demo"
+    }
+  },
+  "errors": [],
+  "warnings": []
+}

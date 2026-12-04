@@ -1,0 +1,2 @@
+UserWarning: TF32 is enabled
+warning: grad norm 12.4 clipped to 1.0

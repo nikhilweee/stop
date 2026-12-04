@@ -1,0 +1,49 @@
+{
+  "jobs": [
+  ],
+  "last_backfill": {
+    "set": true,
+    "infinite": false,
+    "number": 1796363523
+  },
+  "last_update": {
+    "set": true,
+    "infinite": false,
+    "number": 1796363545
+  },
+  "meta": {
+    "plugin": {
+      "type": "",
+      "name": "",
+      "data_parser": "data_parser\/v0.0.45",
+      "accounting_storage": "accounting_storage\/slurmdbd"
+    },
+    "client": {
+      "source": "",
+      "user": "alice",
+      "group": "users"
+    },
+    "command": [
+      "squeue",
+      "--me",
+      "--json"
+    ],
+    "slurm": {
+      "version": {
+        "major": "26",
+        "micro": "4",
+        "minor": "05"
+      },
+      "release": "26.05.4",
+      "cluster": "demo"
+    }
+  },
+  "errors": [
+  ],
+  "warnings": [
+    {
+      "description": "Zero jobs to dump",
+      "source": ""
+    }
+  ]
+}

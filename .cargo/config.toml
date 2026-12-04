@@ -1,0 +1,3 @@
+# Static Linux build for the cluster login nodes; musl ships its own libc so rust-lld suffices.
+[target.x86_64-unknown-linux-musl]
+linker = "rust-lld"

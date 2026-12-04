@@ -1,0 +1,227 @@
+{
+  "jobs": [
+    {
+      "account": "research",
+      "job_id": 4123460,
+      "name": "jupyter",
+      "partition": "cpu",
+      "user_name": "alice",
+      "job_state": [
+        "RUNNING"
+      ],
+      "state_reason": "None",
+      "submit_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1796362700
+      },
+      "start_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1796362825
+      },
+      "time_limit": {
+        "set": true,
+        "infinite": false,
+        "number": 120
+      },
+      "nodes": "node003",
+      "node_count": {
+        "set": true,
+        "infinite": false,
+        "number": 1
+      },
+      "tres_per_node": "",
+      "tres_req_str": "cpu=4,mem=16G,node=1,billing=4",
+      "tres_alloc_str": "cpu=4,mem=16G,node=1,billing=4",
+      "qos": "normal",
+      "end_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1796370025
+      },
+      "current_working_directory": "/home/alice",
+      "command": "",
+      "submit_line": "sbatch -p cpu -t 120 --wrap jupyter lab --no-browser",
+      "stdout_expanded": "/home/alice/slurm-4123460.out",
+      "stderr_expanded": ""
+    },
+    {
+      "account": "research",
+      "job_id": 4123456,
+      "name": "isaac-train",
+      "partition": "gpu",
+      "user_name": "alice",
+      "job_state": [
+        "RUNNING"
+      ],
+      "state_reason": "None",
+      "submit_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1796358000
+      },
+      "start_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1796358565
+      },
+      "time_limit": {
+        "set": true,
+        "infinite": false,
+        "number": 480
+      },
+      "nodes": "node017",
+      "node_count": {
+        "set": true,
+        "infinite": false,
+        "number": 1
+      },
+      "tres_per_node": "gres/gpu:h100:2",
+      "tres_req_str": "cpu=16,mem=128G,node=1,billing=16,gres/gpu=2,gres/gpu:h100=2",
+      "tres_alloc_str": "cpu=16,mem=128G,node=1,billing=16,gres/gpu=2,gres/gpu:h100=2",
+      "qos": "normal",
+      "end_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1796387365
+      },
+      "current_working_directory": "/home/alice/projects/isaac",
+      "command": "/home/alice/projects/isaac/train.sbatch",
+      "submit_line": "sbatch train.sbatch",
+      "stdout_expanded": "/home/alice/projects/isaac/logs/train-4123456.out",
+      "stderr_expanded": "/home/alice/projects/isaac/logs/train-4123456.err"
+    },
+    {
+      "account": "research",
+      "job_id": 4123501,
+      "name": "sweep_lr",
+      "partition": "gpu",
+      "user_name": "alice",
+      "job_state": [
+        "PENDING"
+      ],
+      "state_reason": "Priority",
+      "submit_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1796363100
+      },
+      "start_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1796370000
+      },
+      "time_limit": {
+        "set": true,
+        "infinite": false,
+        "number": 1440
+      },
+      "nodes": "",
+      "node_count": {
+        "set": true,
+        "infinite": false,
+        "number": 1
+      },
+      "tres_per_node": "gres/gpu:1",
+      "tres_req_str": "cpu=8,mem=64G,node=1,billing=8,gres/gpu=1",
+      "tres_alloc_str": "",
+      "qos": "normal",
+      "end_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1796456400
+      },
+      "current_working_directory": "/home/alice/projects/sweep",
+      "command": "/home/alice/projects/sweep/lr.sbatch",
+      "submit_line": "sbatch lr.sbatch",
+      "stdout_expanded": "/home/alice/projects/sweep/slurm-4123501.out",
+      "stderr_expanded": ""
+    },
+    {
+      "account": "research",
+      "job_id": 4123502,
+      "name": "eval-multinode",
+      "partition": "gpu",
+      "user_name": "alice",
+      "job_state": [
+        "PENDING"
+      ],
+      "state_reason": "QOSMaxGRESPerUser",
+      "submit_time": {
+        "set": true,
+        "infinite": false,
+        "number": 1796363200
+      },
+      "start_time": {
+        "set": false,
+        "infinite": false,
+        "number": 0
+      },
+      "time_limit": {
+        "set": true,
+        "infinite": false,
+        "number": 60
+      },
+      "nodes": "",
+      "node_count": {
+        "set": true,
+        "infinite": false,
+        "number": 2
+      },
+      "tres_per_node": "gres/gpu:a100:2",
+      "tres_req_str": "cpu=32,mem=256G,node=2,billing=32,gres/gpu=4,gres/gpu:a100=4",
+      "tres_alloc_str": "",
+      "qos": "normal",
+      "end_time": {
+        "set": false,
+        "infinite": false,
+        "number": 0
+      },
+      "current_working_directory": "/home/alice/projects/eval",
+      "command": "/home/alice/projects/eval/multinode.sbatch",
+      "submit_line": "sbatch -N 2 multinode.sbatch",
+      "stdout_expanded": "/home/alice/projects/eval/slurm-4123502.out",
+      "stderr_expanded": ""
+    }
+  ],
+  "last_backfill": {
+    "set": true,
+    "infinite": false,
+    "number": 1796363523
+  },
+  "last_update": {
+    "set": true,
+    "infinite": false,
+    "number": 1796363545
+  },
+  "meta": {
+    "plugin": {
+      "type": "",
+      "name": "",
+      "data_parser": "data_parser/v0.0.45",
+      "accounting_storage": "accounting_storage/slurmdbd"
+    },
+    "client": {
+      "source": "",
+      "user": "alice",
+      "group": "users"
+    },
+    "command": [
+      "squeue",
+      "--me",
+      "--json"
+    ],
+    "slurm": {
+      "version": {
+        "major": "26",
+        "micro": "4",
+        "minor": "05"
+      },
+      "release": "26.05.4",
+      "cluster": "demo"
+    }
+  },
+  "errors": [],
+  "warnings": []
+}

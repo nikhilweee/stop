@@ -1,0 +1,7 @@
+loading config train.yaml
+world size 2, using 2x h100
+[32m[ok][0m dataset: 1.2M frames
+epoch 1  10%epoch 1  50%epoch 1 100%  loss 0.812
+epoch 2 100%  loss 0.641
+epoch 3 100%  loss 0.533
+saved checkpoint ckpt/epoch3.pt
