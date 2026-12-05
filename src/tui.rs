@@ -2,6 +2,7 @@
 //! never blocks input.
 
 use std::{
+    ops::{Index, IndexMut},
     path::PathBuf,
     sync::mpsc::{self, Receiver, RecvTimeoutError, Sender},
     thread,
@@ -26,7 +27,7 @@ use ratatui::{
 };
 
 use crate::{
-    cluster::{self, Cluster, NODE_COLUMNS, NodeClass, PARTITION_COLUMNS},
+    cluster::{self, Cluster, NODE_COLUMNS, NodeClass, PARTITION_COLUMNS, PartitionSummary},
     config::{self, Config},
     jobs::{self, Job, Squeue},
     logs::{FULL_TAIL_BYTES, LogTarget, Logs, TAIL_BYTES},
@@ -90,73 +91,77 @@ impl Which {
             Which::Nodes => NODE_COLUMNS.iter().map(|c| c.name).collect(),
         }
     }
-}
 
-/// Each table's picked columns and sort.
-struct Views {
-    jobs: View,
-    partitions: View,
-    nodes: View,
-}
-
-impl Views {
-    /// Also returns a warning naming any column the config has that stop does not.
-    fn new(config: &Config) -> (Self, Option<String>) {
-        let (jobs, mut unknown) = View::new(jobs::COLUMNS, &config.jobs);
-        let (partitions, u) = View::new(PARTITION_COLUMNS, &config.partitions);
-        unknown.extend(u);
-        let (nodes, u) = View::new(NODE_COLUMNS, &config.nodes);
-        unknown.extend(u);
-        let warning = (!unknown.is_empty())
-            .then(|| format!("config: unknown columns {}", unknown.join(", ")));
-        (
-            Self {
-                jobs,
-                partitions,
-                nodes,
-            },
-            warning,
-        )
-    }
-
-    fn get(&self, which: Which) -> &View {
-        match which {
-            Which::Jobs => &self.jobs,
-            Which::Partitions => &self.partitions,
-            Which::Nodes => &self.nodes,
+    /// This table's picks from `config`, and any column names it did not recognise.
+    fn view(self, config: &Config) -> (View, Vec<String>) {
+        match self {
+            Which::Jobs => View::new(jobs::COLUMNS, &config.jobs),
+            Which::Partitions => View::new(PARTITION_COLUMNS, &config.partitions),
+            Which::Nodes => View::new(NODE_COLUMNS, &config.nodes),
         }
     }
+}
 
-    fn get_mut(&mut self, which: Which) -> &mut View {
-        match which {
-            Which::Jobs => &mut self.jobs,
-            Which::Partitions => &mut self.partitions,
-            Which::Nodes => &mut self.nodes,
+/// One table: the user's columns, sort and filter, and its cursor.
+struct Pane {
+    view: View,
+    /// Kept for the session only.
+    filter: String,
+    state: TableState,
+    /// Key of the selected row, so the cursor follows it across refreshes, sorts and
+    /// filters instead of staying on a row index.
+    selected: Option<String>,
+}
+
+/// The three tables, indexed by `Which`.
+struct Panes([Pane; 3]);
+
+impl Panes {
+    fn new() -> Self {
+        Self(WHICH.map(|which| Pane {
+            view: which.view(&Config::default()).0,
+            filter: String::new(),
+            state: TableState::default(),
+            selected: None,
+        }))
+    }
+
+    /// Takes each table's picks from `config`, warning about columns stop does not have.
+    fn pick(&mut self, config: &Config) -> Option<String> {
+        let mut unknown = Vec::new();
+        for which in WHICH {
+            let (view, u) = which.view(config);
+            self[which].view = view;
+            unknown.extend(u);
         }
+        (!unknown.is_empty()).then(|| format!("config: unknown columns {}", unknown.join(", ")))
     }
 
     fn config(&self) -> Config {
         Config {
-            jobs: self.jobs.save(jobs::COLUMNS),
-            partitions: self.partitions.save(PARTITION_COLUMNS),
-            nodes: self.nodes.save(NODE_COLUMNS),
+            jobs: self[Which::Jobs].view.save(jobs::COLUMNS),
+            partitions: self[Which::Partitions].view.save(PARTITION_COLUMNS),
+            nodes: self[Which::Nodes].view.save(NODE_COLUMNS),
         }
     }
 }
 
-/// Each table's filter text, by `Which`. Kept for the session only.
-#[derive(Default)]
-struct Filters([String; 3]);
+impl Index<Which> for Panes {
+    type Output = Pane;
 
-impl Filters {
-    fn get(&self, which: Which) -> &str {
+    fn index(&self, which: Which) -> &Pane {
         &self.0[which as usize]
     }
+}
 
-    fn get_mut(&mut self, which: Which) -> &mut String {
+impl IndexMut<Which> for Panes {
+    fn index_mut(&mut self, which: Which) -> &mut Pane {
         &mut self.0[which as usize]
     }
 }
+
+/// In the order selections depend on: nodes follow the selected partition.
+const WHICH: [Which; 3] = [Which::Jobs, Which::Partitions, Which::Nodes];
 
 /// `title  [/gpu] 3 of 9` while a filter is set.
 fn filtered(title: String, filter: &str, shown: usize, total: usize) -> String {
@@ -236,20 +241,12 @@ pub struct App {
     /// The `?` overlay listing every key.
     help: bool,
     options: Option<Options>,
-    views: Views,
-    filters: Filters,
+    panes: Panes,
     /// The table whose filter is being typed in the bottom bar.
     typing: Option<Which>,
     /// Where picks are saved; none in tests.
     config_path: Option<PathBuf>,
     config_error: Option<String>,
-    job_table: TableState,
-    partition_table: TableState,
-    node_table: TableState,
-    /// Selections follow the job/partition/node across refreshes and sorts, not the row index.
-    selected_job: Option<u64>,
-    selected_partition: Option<String>,
-    selected_node: Option<String>,
     hits: Hits,
 }
 
@@ -290,35 +287,28 @@ impl App {
             verbatim: false,
             help: false,
             options: None,
-            views: Views::new(&Config::default()).0,
-            filters: Filters::default(),
+            panes: Panes::new(),
             typing: None,
             config_path: None,
             config_error: None,
-            job_table: TableState::default(),
-            partition_table: TableState::default(),
-            node_table: TableState::default(),
-            selected_job: None,
-            selected_partition: None,
-            selected_node: None,
             hits: Hits::default(),
         }
     }
 
     /// Takes columns and sorts from the config file, and saves later picks there.
     fn use_config(&mut self, path: PathBuf) {
-        let (views, warning) = match config::load(&path) {
-            Ok(config) => Views::new(&config),
-            Err(e) => (Views::new(&Config::default()).0, Some(format!("{e:#}"))),
+        let (config, error) = match config::load(&path) {
+            Ok(config) => (config, None),
+            Err(e) => (Config::default(), Some(format!("{e:#}"))),
         };
-        self.views = views;
-        self.config_error = warning;
+        self.config_error = self.panes.pick(&config).or(error);
         self.config_path = Some(path);
+        self.resort();
     }
 
     fn save_config(&mut self) {
         if let Some(path) = &self.config_path {
-            self.config_error = config::save(path, &self.views.config())
+            self.config_error = config::save(path, &self.panes.config())
                 .err()
                 .map(|e| format!("{e:#}"));
         }
@@ -334,46 +324,107 @@ impl App {
         }
     }
 
-    /// Re-sorts after a pick: the cursor stays on the same job, partition and node.
+    /// Re-lists every table after new data or a pick: each cursor stays on its row.
     fn resort(&mut self) {
-        self.reselect_job();
-        self.reselect_cluster();
+        for which in WHICH {
+            self.reselect(which);
+        }
+    }
+
+    fn reselect(&mut self, which: Which) {
+        let keys = self.keys(which);
+        let pane = &mut self.panes[which];
+        reselect(&mut pane.state, &keys, pane.selected.as_ref());
+        let key = pane.state.selected().map(|i| keys[i].clone());
+        self.select(which, key);
+    }
+
+    /// A new job clears the old one's logs; a new partition starts its nodes at the top.
+    fn select(&mut self, which: Which, key: Option<String>) {
+        if key == self.panes[which].selected {
+            return;
+        }
+        self.panes[which].selected = key;
+        match which {
+            Which::Jobs => {
+                self.logs = None;
+                self.log_error = None;
+                self.log_scroll = 0;
+            }
+            Which::Partitions => {
+                self.panes[Which::Nodes].state = TableState::default();
+                self.panes[Which::Nodes].selected = None;
+                self.reselect(Which::Nodes);
+            }
+            Which::Nodes => {}
+        }
     }
 
     fn sort_by(&mut self, which: Which, column: usize) {
-        self.views.get_mut(which).sort_by(column);
+        self.panes[which].view.sort_by(column);
         self.resort();
         self.save_config();
     }
 
     pub fn apply_jobs(&mut self, result: Result<Squeue>) {
         self.jobs.apply(result);
-        self.reselect_job();
+        self.resort();
     }
 
     pub fn apply_done(&mut self, result: Result<Vec<Job>>) {
         self.done.apply(result);
-        self.reselect_job();
+        self.resort();
+    }
+
+    pub fn apply_cluster(&mut self, result: Result<Cluster>) {
+        self.cluster.apply(result);
+        self.resort();
     }
 
     fn listed(&self) -> Vec<&Job> {
+        let pane = &self.panes[Which::Jobs];
         listed(
             &self.jobs,
             &self.done,
             self.show_done,
-            &self.views.jobs,
-            self.filters.get(Which::Jobs),
+            &pane.view,
+            &pane.filter,
         )
     }
 
-    fn job_ids(&self) -> Vec<u64> {
-        self.listed().iter().map(|j| j.job_id).collect()
+    fn partitions(&self) -> Vec<&PartitionSummary> {
+        let pane = &self.panes[Which::Partitions];
+        self.cluster
+            .data
+            .as_ref()
+            .map_or_else(Vec::new, |c| c.sorted_partitions(&pane.view, &pane.filter))
     }
 
-    fn reselect_job(&mut self) {
-        let ids = self.job_ids();
-        reselect(&mut self.job_table, &ids, self.selected_job.as_ref());
-        self.select_job(self.job_table.selected().map(|i| ids[i]));
+    fn selected_partition(&self) -> Option<&PartitionSummary> {
+        let i = self.panes[Which::Partitions].state.selected()?;
+        self.partitions().get(i).copied()
+    }
+
+    /// Row keys of a table as listed: job ids, partition and node names.
+    fn keys(&self, which: Which) -> Vec<String> {
+        match which {
+            Which::Jobs => self.listed().iter().map(|j| j.job_id.to_string()).collect(),
+            Which::Partitions => self.partitions().iter().map(|p| p.name.clone()).collect(),
+            Which::Nodes => match (&self.cluster.data, self.selected_partition()) {
+                (Some(c), Some(p)) => {
+                    let pane = &self.panes[Which::Nodes];
+                    c.sorted_nodes(p, &cluster::node_view(&pane.view, p), &pane.filter)
+                        .iter()
+                        .map(|n| n.name.clone())
+                        .collect()
+                }
+                _ => Vec::new(),
+            },
+        }
+    }
+
+    fn selected_job(&self) -> Option<u64> {
+        self.panes[Which::Jobs].selected.as_ref()?.parse().ok()
     }
 
     /// Whether sacct should be polled.
@@ -385,22 +436,15 @@ impl App {
         self.since
     }
 
-    fn select_job(&mut self, id: Option<u64>) {
-        if id != self.selected_job {
-            self.logs = None;
-            self.log_error = None;
-            self.log_scroll = 0;
-        }
-        self.selected_job = id;
-    }
-
     /// The files to tail right now: only while the Jobs tab is on screen.
     pub fn log_target(&self) -> Option<LogTarget> {
         if self.tab != Tab::Jobs {
             return None;
         }
         let jobs = self.listed();
-        let job = jobs.iter().find(|j| Some(j.job_id) == self.selected_job)?;
+        let job = jobs
+            .iter()
+            .find(|j| Some(j.job_id) == self.selected_job())?;
         let bytes = if self.full_logs {
             FULL_TAIL_BYTES
         } else {
@@ -421,59 +465,6 @@ impl App {
                 self.log_error = None;
             }
             Err(e) => self.log_error = Some(format!("{e:#}")),
-        }
-    }
-
-    pub fn apply_cluster(&mut self, result: Result<Cluster>) {
-        self.cluster.apply(result);
-        self.reselect_cluster();
-    }
-
-    fn reselect_cluster(&mut self) {
-        let names = self.partition_names();
-        reselect(
-            &mut self.partition_table,
-            &names,
-            self.selected_partition.as_ref(),
-        );
-        self.selected_partition = self.partition_table.selected().map(|i| names[i].clone());
-        self.reselect_node();
-    }
-
-    fn reselect_node(&mut self) {
-        let nodes = self.node_names();
-        reselect(&mut self.node_table, &nodes, self.selected_node.as_ref());
-        self.selected_node = self.node_table.selected().map(|i| nodes[i].clone());
-    }
-
-    /// Partitions as listed.
-    fn partition_names(&self) -> Vec<String> {
-        self.cluster.data.as_ref().map_or_else(Vec::new, |c| {
-            c.sorted_partitions(&self.views.partitions, self.filters.get(Which::Partitions))
-                .iter()
-                .map(|p| p.name.clone())
-                .collect()
-        })
-    }
-
-    /// Nodes of the selected partition, as listed.
-    fn node_names(&self) -> Vec<String> {
-        let Some(c) = &self.cluster.data else {
-            return Vec::new();
-        };
-        let parts =
-            c.sorted_partitions(&self.views.partitions, self.filters.get(Which::Partitions));
-        match self.partition_table.selected().and_then(|i| parts.get(i)) {
-            Some(p) => c
-                .sorted_nodes(
-                    p,
-                    &cluster::node_view(&self.views.nodes, p),
-                    self.filters.get(Which::Nodes),
-                )
-                .iter()
-                .map(|n| n.name.clone())
-                .collect(),
-            None => Vec::new(),
         }
     }
 
@@ -508,7 +499,7 @@ impl App {
             KeyCode::Char('/') => self.typing = Some(self.which()),
             KeyCode::Esc => {
                 let which = self.which();
-                self.filters.get_mut(which).clear();
+                self.panes[which].filter.clear();
                 self.resort();
             }
             KeyCode::Char('o') => {
@@ -520,13 +511,13 @@ impl App {
             KeyCode::Char('<' | '>') => {
                 let which = self.which();
                 let delta = if code == KeyCode::Char('<') { -1 } else { 1 };
-                self.views.get_mut(which).shift_sort(delta);
+                self.panes[which].view.shift_sort(delta);
                 self.resort();
                 self.save_config();
             }
             KeyCode::Char('i') => {
                 let which = self.which();
-                let sort = self.views.get(which).sort;
+                let sort = self.panes[which].view.sort;
                 self.sort_by(which, sort);
             }
             KeyCode::Char('r') => return Some(Action::Refresh),
@@ -549,7 +540,7 @@ impl App {
             KeyCode::Char('g') | KeyCode::Home => self.log_scroll = usize::MAX,
             KeyCode::Char('c') => {
                 self.show_done = !self.show_done;
-                self.reselect_job();
+                self.resort();
             }
             KeyCode::Enter if self.tab == Tab::Jobs && self.log_target().is_some() => {
                 self.full_logs = true;
@@ -562,7 +553,7 @@ impl App {
 
     /// The table narrows as each key is typed; enter keeps the filter, esc drops it.
     fn on_filter_key(&mut self, which: Which, code: KeyCode) {
-        let filter = self.filters.get_mut(which);
+        let filter = &mut self.panes[which].filter;
         match code {
             KeyCode::Enter => self.typing = None,
             KeyCode::Esc => {
@@ -583,7 +574,7 @@ impl App {
         let Some(Options { which, cursor }) = self.options else {
             return;
         };
-        let view = self.views.get_mut(which);
+        let view = &mut self.panes[which].view;
         let last = view.order.len() - 1;
         let cursor = match code {
             KeyCode::Esc | KeyCode::Char('q' | 'o') => {
@@ -716,14 +707,13 @@ impl App {
 
     /// Selects the `row`th visible row of the focused table, if there is one.
     fn select_row(&mut self, row: usize) {
-        let (state, len) = match (self.tab, self.focus) {
-            (Tab::Jobs, Focus::Top) => (&self.job_table, self.job_ids().len()),
-            (Tab::Cluster, Focus::Top) => (&self.partition_table, self.partition_names().len()),
-            (Tab::Cluster, Focus::Bottom) => (&self.node_table, self.node_names().len()),
-            (Tab::Jobs, Focus::Bottom) => return,
-        };
+        if self.tab == Tab::Jobs && self.focus == Focus::Bottom {
+            return;
+        }
+        let which = self.which();
+        let state = &self.panes[which].state;
         let index = state.offset() + row;
-        if index < len {
+        if index < self.keys(which).len() {
             let current = state.selected().unwrap_or(0);
             self.move_by(index as isize - current as isize);
         }
@@ -741,31 +731,16 @@ impl App {
     }
 
     fn move_by(&mut self, delta: isize) {
-        match (self.tab, self.focus) {
-            (Tab::Jobs, Focus::Top) => {
-                let ids = self.job_ids();
-                step(&mut self.job_table, ids.len(), delta);
-                self.select_job(self.job_table.selected().map(|i| ids[i]));
-            }
-            (Tab::Jobs, Focus::Bottom) => self.scroll_logs(delta),
-            (Tab::Cluster, Focus::Top) => {
-                let names = self.partition_names();
-                let before = self.partition_table.selected();
-                step(&mut self.partition_table, names.len(), delta);
-                self.selected_partition = self.partition_table.selected().map(|i| names[i].clone());
-                if self.partition_table.selected() != before {
-                    // A new partition's nodes start at the top.
-                    self.node_table = TableState::default();
-                    self.selected_node = None;
-                    self.reselect_node();
-                }
-            }
-            (Tab::Cluster, Focus::Bottom) => {
-                let nodes = self.node_names();
-                step(&mut self.node_table, nodes.len(), delta);
-                self.selected_node = self.node_table.selected().map(|i| nodes[i].clone());
-            }
+        if self.tab == Tab::Jobs && self.focus == Focus::Bottom {
+            self.scroll_logs(delta);
+            return;
         }
+        let which = self.which();
+        let keys = self.keys(which);
+        let state = &mut self.panes[which].state;
+        step(state, keys.len(), delta);
+        let key = state.selected().map(|i| keys[i].clone());
+        self.select(which, key);
     }
 
     pub fn draw(&mut self, frame: &mut Frame) {
@@ -811,7 +786,7 @@ impl App {
         };
         let status_line = match (self.typing, error) {
             (Some(which), _) => {
-                let prompt = format!(" /{}", self.filters.get(which));
+                let prompt = format!(" /{}", self.panes[which].filter);
                 frame.set_cursor_position((status.x + prompt.chars().count() as u16, status.y));
                 Line::from(prompt)
             }
@@ -820,7 +795,7 @@ impl App {
         };
         frame.render_widget(status_line, status);
         if let Some(options) = &self.options {
-            draw_options(frame, options, self.views.get(options.which));
+            draw_options(frame, options, &self.panes[options.which].view);
         }
         if self.help {
             draw_help(frame);
@@ -873,8 +848,7 @@ impl App {
         };
 
         // Field borrows, so the table state below can still be borrowed mutably.
-        let view = &self.views.jobs;
-        let filter = self.filters.get(Which::Jobs);
+        let Pane { view, filter, .. } = &self.panes[Which::Jobs];
         let jobs = listed(&self.jobs, &self.done, self.show_done, view, filter);
         let all = listed(&self.jobs, &self.done, self.show_done, view, "");
         let (rows, (r, pd)) = self.jobs.data.as_ref().map_or_else(
@@ -915,7 +889,8 @@ impl App {
             },
         );
         self.hits.top_header = with_columns(header, view.visible());
-        frame.render_stateful_widget(table.block(block), top, &mut self.job_table);
+        let state = &mut self.panes[Which::Jobs].state;
+        frame.render_stateful_widget(table.block(block), top, state);
         if no_matches {
             draw_no_matches(frame, top);
         }
@@ -924,7 +899,7 @@ impl App {
         let details_area = block.inner(bottom);
         frame.render_widget(block, bottom);
 
-        let job = self.jobs.data.as_ref().zip(self.job_table.selected());
+        let job = self.jobs.data.as_ref().zip(state.selected());
         let Some((q, i)) = job else {
             frame.render_widget(Paragraph::new(" No job selected").dim(), details_area);
             return;
@@ -1025,7 +1000,7 @@ impl App {
     /// The selected job's logs across the whole body, titled with the job and stdout path.
     fn draw_full_logs(&mut self, frame: &mut Frame, area: Rect) {
         let jobs = self.listed();
-        let title = match jobs.iter().find(|j| Some(j.job_id) == self.selected_job) {
+        let title = match jobs.iter().find(|j| Some(j.job_id) == self.selected_job()) {
             Some(job) => format!("{} {}  {}", job.id(), job.name, job.stdout_expanded),
             None => "Logs".to_string(),
         };
@@ -1053,22 +1028,11 @@ impl App {
         };
 
         let Some(c) = &self.cluster.data else {
-            let (table, _) = data_table(
-                Vec::new(),
-                &[],
-                Vec::new(),
-                "",
-                top,
-                focused_top,
-                &[],
-                |_, _| Look::default(),
-            );
-            frame.render_widget(table.block(panel("Partitions".into(), focused_top)), top);
+            frame.render_widget(panel("Partitions".into(), focused_top), top);
             frame.render_widget(panel("Nodes".into(), !focused_top), bottom);
             return;
         };
-        let view = &self.views.partitions;
-        let filter = self.filters.get(Which::Partitions);
+        let Pane { view, filter, .. } = &self.panes[Which::Partitions];
         let parts = c.sorted_partitions(view, filter);
         let rows = view.rows(PARTITION_COLUMNS, &parts, c);
         // The all row is not a partition.
@@ -1106,15 +1070,17 @@ impl App {
             },
         );
         self.hits.top_header = with_columns(header, view.visible());
-        frame.render_stateful_widget(table.block(block), top, &mut self.partition_table);
+        let state = &mut self.panes[Which::Partitions].state;
+        frame.render_stateful_widget(table.block(block), top, state);
 
-        let Some(&p) = self.partition_table.selected().and_then(|i| parts.get(i)) else {
+        let Some(&p) = state.selected().and_then(|i| parts.get(i)) else {
             frame.render_widget(panel("Nodes".into(), !focused_top), bottom);
             return;
         };
-        let view = cluster::node_view(&self.views.nodes, p);
-        let filter = self.filters.get(Which::Nodes);
+        let Pane { view, filter, .. } = &self.panes[Which::Nodes];
+        let view = cluster::node_view(view, p);
         let nodes = c.sorted_nodes(p, &view, filter);
+        let no_matches = nodes.is_empty() && !filter.is_empty();
         let total = p.nodes.len();
         let title = if p.all {
             format!("All nodes ({total})")
@@ -1151,9 +1117,9 @@ impl App {
         frame.render_stateful_widget(
             table.block(panel(title, !focused_top)),
             bottom,
-            &mut self.node_table,
+            &mut self.panes[Which::Nodes].state,
         );
-        if nodes.is_empty() && !filter.is_empty() {
+        if no_matches {
             draw_no_matches(frame, bottom);
         }
     }
@@ -1775,13 +1741,20 @@ mod tests {
         app
     }
 
+    fn job_ids(app: &App) -> Vec<u64> {
+        app.keys(Which::Jobs)
+            .iter()
+            .map(|k| k.parse().unwrap())
+            .collect()
+    }
+
     /// Moves the jobs cursor onto `id`.
     fn select(app: &mut App, id: u64) {
-        let ids = app.job_ids();
+        let ids = job_ids(app);
         let at = ids.iter().position(|&i| i == id).unwrap() as isize;
-        let cur = app.job_table.selected().unwrap_or(0) as isize;
+        let cur = app.panes[Which::Jobs].state.selected().unwrap_or(0) as isize;
         app.move_by(at - cur);
-        assert_eq!(app.selected_job, Some(id));
+        assert_eq!(app.selected_job(), Some(id));
     }
 
     fn render(app: &mut App) -> Buffer {
@@ -1844,7 +1817,7 @@ mod tests {
         let mut app = app(Tab::Jobs);
         app.on_key(KeyCode::Char('j'));
         app.apply_jobs(fixtures().fetch_jobs());
-        assert_eq!(app.selected_job, Some(4123460));
+        assert_eq!(app.selected_job(), Some(4123460));
     }
 
     #[test]
@@ -1893,11 +1866,17 @@ mod tests {
     fn tab_key_moves_cursor_between_cluster_panels() {
         let mut app = app(Tab::Cluster);
         app.on_key(KeyCode::Char('j'));
-        assert_eq!(app.selected_partition.as_deref(), Some("cpu"));
+        assert_eq!(
+            app.panes[Which::Partitions].selected.as_deref(),
+            Some("cpu")
+        );
         app.on_key(KeyCode::Tab);
         app.on_key(KeyCode::Char('j'));
-        assert_eq!(app.node_table.selected(), Some(1));
-        assert_eq!(app.selected_partition.as_deref(), Some("cpu"));
+        assert_eq!(app.panes[Which::Nodes].state.selected(), Some(1));
+        assert_eq!(
+            app.panes[Which::Partitions].selected.as_deref(),
+            Some("cpu")
+        );
         app.on_key(KeyCode::Char('1'));
         assert_eq!(app.focus, Focus::Top);
     }
@@ -2093,7 +2072,7 @@ mod tests {
         let mut app = app(Tab::Jobs);
         select(&mut app, 4123420);
         app.on_key(KeyCode::Char('c'));
-        assert_eq!(app.selected_job, Some(4123502), "last queued job");
+        assert_eq!(app.selected_job(), Some(4123502), "last queued job");
     }
 
     #[test]
@@ -2143,11 +2122,15 @@ mod tests {
         let page = app.page() as usize;
         assert!(page > 1 && page < 9, "page {page}");
         app.on_key(KeyCode::PageDown);
-        assert_eq!(app.job_table.selected(), Some(page));
+        assert_eq!(app.panes[Which::Jobs].state.selected(), Some(page));
         app.on_key(KeyCode::PageDown);
-        assert_eq!(app.job_table.selected(), Some(8), "clamped to the last job");
+        assert_eq!(
+            app.panes[Which::Jobs].state.selected(),
+            Some(8),
+            "clamped to the last job"
+        );
         app.on_key(KeyCode::PageUp);
-        assert_eq!(app.job_table.selected(), Some(8 - page));
+        assert_eq!(app.panes[Which::Jobs].state.selected(), Some(8 - page));
     }
 
     #[test]
@@ -2178,11 +2161,11 @@ mod tests {
         let mut app = app(Tab::Jobs);
         let y = row_of(&mut app, "sweep_lr ");
         app.on_mouse(click(10, y));
-        assert_eq!(app.selected_job, Some(4123501));
+        assert_eq!(app.selected_job(), Some(4123501));
         // Clicks on the header or past the last row change nothing.
         let header = row_of(&mut app, "JobID");
         app.on_mouse(click(10, header));
-        assert_eq!(app.selected_job, Some(4123501));
+        assert_eq!(app.selected_job(), Some(4123501));
     }
 
     #[test]
@@ -2201,15 +2184,18 @@ mod tests {
         let mut app = app(Tab::Cluster);
         let y = row_of(&mut app, "gpu-large ");
         app.on_mouse(click(5, y));
-        assert_eq!(app.selected_partition.as_deref(), Some("gpu-large"));
+        assert_eq!(
+            app.panes[Which::Partitions].selected.as_deref(),
+            Some("gpu-large")
+        );
         let y = row_of(&mut app, "node019");
         app.on_mouse(click(5, y));
         assert_eq!(
-            (app.focus, app.node_table.selected()),
+            (app.focus, app.panes[Which::Nodes].state.selected()),
             (Focus::Bottom, Some(2))
         );
         app.on_mouse(mouse(MouseEventKind::ScrollDown, 5, y));
-        assert_eq!(app.node_table.selected(), Some(3));
+        assert_eq!(app.panes[Which::Nodes].state.selected(), Some(3));
     }
 
     fn full_logs_app() -> App {
@@ -2235,10 +2221,10 @@ mod tests {
         assert!(text.contains("saved checkpoint"), "{text}");
         assert!(text.contains("esc back"), "{text}");
         app.on_key(KeyCode::Char('j')); // scrolls logs, not the job table
-        assert_eq!(app.selected_job, Some(4123456));
+        assert_eq!(app.selected_job(), Some(4123456));
         app.on_key(KeyCode::Esc);
         assert!(!app.full_logs);
-        assert_eq!((app.focus, app.selected_job), (Focus::Top, Some(4123456)));
+        assert_eq!((app.focus, app.selected_job()), (Focus::Top, Some(4123456)));
         assert_eq!(app.log_target().unwrap().bytes, TAIL_BYTES);
         assert_eq!(app.on_key(KeyCode::Esc), None, "esc never quits");
     }
@@ -2320,7 +2306,7 @@ mod tests {
         assert!(buf[(x, y as u16)].modifier.contains(Modifier::REVERSED));
         // Keys go to the overlay, not the view under it.
         app.on_key(KeyCode::Char('j'));
-        assert_eq!(app.selected_job, Some(4123460));
+        assert_eq!(app.selected_job(), Some(4123460));
         assert_eq!(
             app.on_key(KeyCode::Char('q')),
             None,
@@ -2411,7 +2397,7 @@ mod tests {
             header.contains("State ↑") && !header.contains('↓'),
             "{header}"
         );
-        assert_eq!(app.selected_job, Some(4123456), "cursor stays on its job");
+        assert_eq!(app.selected_job(), Some(4123456), "cursor stays on its job");
         assert_eq!(app.listed()[0].job_id, 4123456, "running first");
         app.on_mouse(click(x, y));
         assert!(header_of(&mut app, "Jobs  2 running").1.contains("State ↓"));
@@ -2422,20 +2408,20 @@ mod tests {
     fn angle_brackets_move_the_sort_and_i_reverses_it() {
         let mut app = app(Tab::Cluster);
         app.on_key(KeyCode::Char('>'));
-        assert_eq!(app.views.partitions.sort, 1);
+        assert_eq!(app.panes[Which::Partitions].view.sort, 1);
         app.on_key(KeyCode::Char('<'));
         app.on_key(KeyCode::Char('<'));
         assert_eq!(
-            app.views.partitions.sort,
+            app.panes[Which::Partitions].view.sort,
             PARTITION_COLUMNS.len() - 1,
             "wraps"
         );
         app.on_key(KeyCode::Tab);
         app.on_key(KeyCode::Char('i'));
-        assert!(app.views.nodes.reverse && !app.views.partitions.reverse);
-        assert_eq!(app.node_names()[0], "node020");
+        assert!(app.panes[Which::Nodes].view.reverse && !app.panes[Which::Partitions].view.reverse);
+        assert_eq!(app.keys(Which::Nodes)[0], "node020");
         assert_eq!(
-            app.selected_node.as_deref(),
+            app.panes[Which::Nodes].selected.as_deref(),
             Some("node001"),
             "cursor follows"
         );
@@ -2459,7 +2445,7 @@ mod tests {
         app.on_key(KeyCode::Char('J'));
         app.on_key(KeyCode::Enter); // does nothing here
         app.on_key(KeyCode::Char('s'));
-        assert_eq!(app.selected_job, Some(4123456), "keys go to the overlay");
+        assert_eq!(app.selected_job(), Some(4123456), "keys go to the overlay");
         let header = header_of(&mut app, "Jobs  2 running").1;
         assert!(!header.contains("Name"), "{header}");
         app.on_key(KeyCode::Esc);
@@ -2470,7 +2456,7 @@ mod tests {
         assert_eq!((saved.sort.as_str(), saved.reverse), ("Name", false));
         let mut again = super::tests::app(Tab::Jobs);
         again.use_config(path);
-        let (old, new) = (&app.views.jobs, &again.views.jobs);
+        let (old, new) = (&app.panes[Which::Jobs].view, &again.panes[Which::Jobs].view);
         assert_eq!(
             (new.visible(), new.sort, new.reverse),
             (old.visible(), old.sort, old.reverse),
@@ -2488,10 +2474,10 @@ mod tests {
         app.use_config(path.clone());
         let status = text(&render(&mut app)).lines().last().unwrap().to_string();
         assert!(status.contains("unknown columns Bogus"), "{status}");
-        assert_eq!(app.views.jobs.visible(), [0]);
+        assert_eq!(app.panes[Which::Jobs].view.visible(), [0]);
         std::fs::write(&path, "[jobs").unwrap();
         app.use_config(path);
-        assert_eq!(app.views.jobs.visible().len(), 9, "defaults");
+        assert_eq!(app.panes[Which::Jobs].view.visible().len(), 9, "defaults");
         assert!(app.config_error.is_some());
     }
 
@@ -2522,13 +2508,13 @@ mod tests {
         let text = text(&render(&mut app));
         let status = text.lines().last().unwrap();
         assert!(status.starts_with(" /GPU fail"), "{status}");
-        assert_eq!(app.job_ids(), [4123370], "both words, any column, any case");
+        assert_eq!(job_ids(&app), [4123370], "both words, any column, any case");
         assert!(text.contains("[/GPU fail] 1 of 9"), "{text}");
         assert!(
             text.contains("2 running · 2 pending · 5 done"),
             "totals stay\n{text}"
         );
-        assert_eq!(app.selected_job, Some(4123370), "cursor moves to a match");
+        assert_eq!(app.selected_job(), Some(4123370), "cursor moves to a match");
         app.on_key(KeyCode::Char('x'));
         assert!(text_of(&mut app, 30).contains("No matches"));
         app.on_key(KeyCode::Backspace);
@@ -2536,13 +2522,13 @@ mod tests {
         assert_eq!(app.typing, None);
         app.on_key(KeyCode::Char('q'));
         assert_eq!(
-            app.filters.get(Which::Jobs),
+            app.panes[Which::Jobs].filter,
             "GPU fail",
             "q is not typed once applied"
         );
         assert_eq!(app.on_key(KeyCode::Esc), None, "esc clears, never quits");
-        assert_eq!(app.job_ids().len(), 9);
-        assert_eq!(app.selected_job, Some(4123370), "cursor stays put");
+        assert_eq!(job_ids(&app).len(), 9);
+        assert_eq!(app.selected_job(), Some(4123370), "cursor stays put");
     }
 
     #[test]
@@ -2550,13 +2536,16 @@ mod tests {
         let mut app = app(Tab::Jobs);
         type_filter(&mut app, "q?o");
         assert_eq!(
-            app.filters.get(Which::Jobs),
+            app.panes[Which::Jobs].filter,
             "q?o",
             "keys are text while typing"
         );
         assert!(!app.help && app.options.is_none());
         app.on_key(KeyCode::Esc);
-        assert_eq!((app.typing, app.filters.get(Which::Jobs)), (None, ""));
+        assert_eq!(
+            (app.typing, app.panes[Which::Jobs].filter.as_str()),
+            (None, "")
+        );
     }
 
     #[test]
@@ -2564,17 +2553,20 @@ mod tests {
         let mut app = app(Tab::Cluster);
         type_filter(&mut app, "large");
         app.on_key(KeyCode::Enter);
-        assert_eq!(app.partition_names(), ["all", "gpu-large"]);
+        assert_eq!(app.keys(Which::Partitions), ["all", "gpu-large"]);
         assert!(text_of(&mut app, 30).contains("Partitions (3)  [/large] 1 of 3"));
         app.on_key(KeyCode::Tab);
         type_filter(&mut app, "h100");
         app.on_key(KeyCode::Enter);
-        let all = app.node_names().len();
+        let all = app.keys(Which::Nodes).len();
         app.on_key(KeyCode::Tab);
         app.on_key(KeyCode::Char('j'));
-        assert_eq!(app.selected_partition.as_deref(), Some("gpu-large"));
-        assert_eq!(app.filters.get(Which::Nodes), "h100");
-        assert!(app.node_names().len() <= all);
+        assert_eq!(
+            app.panes[Which::Partitions].selected.as_deref(),
+            Some("gpu-large")
+        );
+        assert_eq!(app.panes[Which::Nodes].filter, "h100");
+        assert!(app.keys(Which::Nodes).len() <= all);
         let text = text_of(&mut app, 30);
         assert!(text.contains("[/h100]"), "{text}");
         let status = text.lines().last().unwrap();
