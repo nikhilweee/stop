@@ -8,148 +8,71 @@ use serde::Deserialize;
 
 use crate::{
     slurm::{Message, Meta, SlurmNum, check_errors, fmt_minutes, gb},
-    table::{Column, Key, View},
+    table::{Column, Key, View, hidden},
 };
 
 /// The partitions table. Counts and usage are over the partition's nodes.
 pub static PARTITION_COLUMNS: &[Column<PartitionSummary, Cluster>] = &[
-    Column {
-        name: "Partition",
-        shown: true,
-        cell: |p, _| p.name.clone(),
-        key: |p, _| Key::text(&p.name),
-    },
-    Column {
-        name: "State",
-        shown: true,
-        cell: |p, _| p.state.clone(),
-        key: |p, _| Key::text(&p.state),
-    },
-    Column {
-        name: "Nodes",
-        shown: true,
-        cell: |p, _| p.nodes.len().to_string(),
-        key: |p, _| Key::Num(p.nodes.len() as i64),
-    },
-    Column {
-        name: "Idle",
-        shown: true,
-        cell: |p, c| c.count(p, NodeClass::Idle).to_string(),
-        key: |p, c| Key::Num(c.count(p, NodeClass::Idle) as i64),
-    },
-    Column {
-        name: "Mix",
-        shown: true,
-        cell: |p, c| c.count(p, NodeClass::Mixed).to_string(),
-        key: |p, c| Key::Num(c.count(p, NodeClass::Mixed) as i64),
-    },
-    Column {
-        name: "Alloc",
-        shown: true,
-        cell: |p, c| c.count(p, NodeClass::Allocated).to_string(),
-        key: |p, c| Key::Num(c.count(p, NodeClass::Allocated) as i64),
-    },
-    Column {
-        name: "Unavail",
-        shown: true,
-        cell: |p, c| c.count(p, NodeClass::Unavailable).to_string(),
-        key: |p, c| Key::Num(c.count(p, NodeClass::Unavailable) as i64),
-    },
-    Column {
-        name: "CPUs",
-        shown: true,
-        cell: |p, c| fraction(c.usage(p).cpus),
-        key: |p, c| Key::ratio(c.usage(p).cpus),
-    },
-    Column {
-        name: "GPUs",
-        shown: true,
-        cell: |p, c| fraction(c.usage(p).gpus),
-        key: |p, c| Key::ratio(c.usage(p).gpus),
-    },
-    Column {
-        name: "GPU types",
-        shown: true,
-        cell: |p, c| join(&c.usage(p).gpu_types),
-        key: |p, c| Key::text(&join(&c.usage(p).gpu_types)),
-    },
-    Column {
-        name: "MaxTime",
-        shown: true,
-        cell: |p, _| fmt_minutes(p.max_time),
-        key: |p, _| Key::limit(p.max_time),
-    },
+    Column::text("Partition", |p, _| p.name.clone()),
+    Column::text("State", |p, _| p.state.clone()),
+    Column::text("Nodes", |p, _| p.nodes.len().to_string()),
+    Column::text("Idle", |p, c| c.count(p, NodeClass::Idle).to_string()),
+    Column::text("Mix", |p, c| c.count(p, NodeClass::Mixed).to_string()),
+    Column::text("Alloc", |p, c| c.count(p, NodeClass::Allocated).to_string()),
+    Column::text("Unavail", |p, c| {
+        c.count(p, NodeClass::Unavailable).to_string()
+    }),
+    Column::keyed(
+        "CPUs",
+        |p, c| fraction(c.usage(p).cpus),
+        |p, c| Key::ratio(c.usage(p).cpus),
+    ),
+    Column::keyed(
+        "GPUs",
+        |p, c| fraction(c.usage(p).gpus),
+        |p, c| Key::ratio(c.usage(p).gpus),
+    ),
+    Column::text("GPU types", |p, c| join(&c.usage(p).gpu_types)),
+    Column::keyed(
+        "MaxTime",
+        |p, _| fmt_minutes(p.max_time),
+        |p, _| Key::limit(p.max_time),
+    ),
 ];
 
 /// The nodes table. Partitions only appears for the all row; see `node_view`.
 pub static NODE_COLUMNS: &[Column<Node, ()>] = &[
-    Column {
-        name: "Node",
-        shown: true,
-        cell: |n, _| n.name.clone(),
-        key: |n, _| Key::text(&n.name),
-    },
-    Column {
-        name: "State",
-        shown: true,
-        cell: |n, _| n.state.join("+"),
-        key: |n, _| Key::Num(n.class() as i64),
-    },
-    Column {
-        name: "CPUs",
-        shown: true,
-        cell: |n, _| fraction((n.alloc_cpus, n.cpus)),
-        key: |n, _| Key::ratio((n.alloc_cpus, n.cpus)),
-    },
-    Column {
-        name: "Load",
-        shown: true,
-        cell: |n, _| format!("{:.1}", n.cpu_load as f64 / 100.0),
-        key: |n, _| Key::Num(n.cpu_load as i64),
-    },
-    Column {
-        name: "Mem(G)",
-        shown: true,
-        cell: |n, _| format!("{}/{}", gb(n.alloc_memory), gb(n.real_memory)),
-        key: |n, _| Key::ratio((n.alloc_memory, n.real_memory)),
-    },
-    Column {
-        name: "GPUs",
-        shown: true,
-        cell: |n, _| {
-            let (used, total, _) = n.gpus();
-            fraction((used, total))
-        },
-        key: |n, _| {
-            let (used, total, _) = n.gpus();
-            Key::ratio((used, total))
-        },
-    },
-    Column {
-        name: "GPU type",
-        shown: true,
-        cell: |n, _| join(&n.gpus().2),
-        key: |n, _| Key::text(&join(&n.gpus().2)),
-    },
-    Column {
-        name: "Partitions",
-        shown: true,
-        cell: |n, _| n.partitions.join(","),
-        key: |n, _| Key::text(&n.partitions.join(",")),
-    },
+    Column::text("Node", |n, _| n.name.clone()),
+    Column::keyed(
+        "State",
+        |n, _| n.state.join("+"),
+        |n, _| Key::Num(n.class() as i64),
+    ),
+    Column::keyed(
+        "CPUs",
+        |n, _| fraction((n.alloc_cpus, n.cpus)),
+        |n, _| Key::ratio((n.alloc_cpus, n.cpus)),
+    ),
+    Column::keyed(
+        "Load",
+        |n, _| format!("{:.1}", n.cpu_load as f64 / 100.0),
+        |n, _| Key::Num(n.cpu_load as i64),
+    ),
+    Column::keyed(
+        "Mem(G)",
+        |n, _| format!("{}/{}", gb(n.alloc_memory), gb(n.real_memory)),
+        |n, _| Key::ratio((n.alloc_memory, n.real_memory)),
+    ),
+    Column::keyed(
+        "GPUs",
+        |n, _| fraction(n.gpu_usage()),
+        |n, _| Key::ratio(n.gpu_usage()),
+    ),
+    Column::text("GPU type", |n, _| join(&n.gpus().2)),
+    Column::text("Partitions", |n, _| n.partitions.join(",")),
     // Mostly empty, so it sits last and is the column that gives up width.
-    Column {
-        name: "Reason",
-        shown: true,
-        cell: |n, _| n.reason.clone(),
-        key: |n, _| Key::text(&n.reason),
-    },
-    Column {
-        name: "Features",
-        shown: false,
-        cell: |n, _| n.features.join(","),
-        key: |n, _| Key::text(&n.features.join(",")),
-    },
+    Column::text("Reason", |n, _| n.reason.clone()),
+    hidden(Column::text("Features", |n, _| n.features.join(","))),
 ];
 
 /// `used/total`, blank when there is nothing to use.
@@ -260,6 +183,11 @@ impl Node {
         let (total, types) = parse_gpu_gres(&self.gres);
         let (used, _) = parse_gpu_gres(&self.gres_used);
         (used, total, types)
+    }
+
+    pub fn gpu_usage(&self) -> (u64, u64) {
+        let (used, total, _) = self.gpus();
+        (used, total)
     }
 }
 

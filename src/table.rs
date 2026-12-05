@@ -51,7 +51,50 @@ pub struct Column<T: ?Sized, C: ?Sized> {
     /// Shown until the user says otherwise.
     pub shown: bool,
     pub cell: fn(&T, &C) -> String,
-    pub key: fn(&T, &C) -> Key,
+    /// None sorts by the cell's own text.
+    key: Option<fn(&T, &C) -> Key>,
+}
+
+impl<T: ?Sized, C: ?Sized> Column<T, C> {
+    /// A column that sorts by what it shows: whole numbers as numbers, else alphabetically.
+    pub const fn text(name: &'static str, cell: fn(&T, &C) -> String) -> Self {
+        Self {
+            name,
+            shown: true,
+            cell,
+            key: None,
+        }
+    }
+
+    /// A column that sorts by an underlying value, such as seconds or a state's rank.
+    pub const fn keyed(
+        name: &'static str,
+        cell: fn(&T, &C) -> String,
+        key: fn(&T, &C) -> Key,
+    ) -> Self {
+        Self {
+            name,
+            shown: true,
+            cell,
+            key: Some(key),
+        }
+    }
+
+    fn key(&self, item: &T, ctx: &C) -> Key {
+        match self.key {
+            Some(key) => key(item, ctx),
+            None => {
+                let cell = (self.cell)(item, ctx);
+                cell.parse().map_or_else(|_| Key::text(&cell), Key::Num)
+            }
+        }
+    }
+}
+
+/// Off until picked in the `o` list.
+pub const fn hidden<T: ?Sized, C: ?Sized>(mut column: Column<T, C>) -> Column<T, C> {
+    column.shown = false;
+    column
 }
 
 /// A table's columns and sort as saved in the config file. Names, so the file stays
@@ -246,11 +289,11 @@ impl View {
 
     /// Stable, so ties keep the order the items came in.
     pub fn sort<T: ?Sized, C: ?Sized>(&self, columns: &[Column<T, C>], items: &mut [&T], ctx: &C) {
-        let key = columns[self.sort].key;
+        let column = &columns[self.sort];
         if self.reverse {
-            items.sort_by_cached_key(|item| Reverse(key(item, ctx)));
+            items.sort_by_cached_key(|item| Reverse(column.key(item, ctx)));
         } else {
-            items.sort_by_cached_key(|item| key(item, ctx));
+            items.sort_by_cached_key(|item| column.key(item, ctx));
         }
     }
 }
@@ -262,24 +305,9 @@ mod tests {
     type Pair = (i64, &'static str);
 
     const COLUMNS: &[Column<Pair, ()>] = &[
-        Column {
-            name: "N",
-            shown: true,
-            cell: |p, _| p.0.to_string(),
-            key: |p, _| Key::Num(p.0),
-        },
-        Column {
-            name: "S",
-            shown: true,
-            cell: |p, _| p.1.to_string(),
-            key: |p, _| Key::text(p.1),
-        },
-        Column {
-            name: "Extra",
-            shown: false,
-            cell: |_, _| String::new(),
-            key: |_, _| Key::Blank,
-        },
+        Column::keyed("N", |p, _| p.0.to_string(), |p, _| Key::Num(p.0)),
+        Column::text("S", |p, _| p.1.to_string()),
+        hidden(Column::text("Extra", |_, _| String::new())),
     ];
 
     fn view(saved: Saved) -> View {

@@ -1142,10 +1142,7 @@ impl App {
                     }),
                     "CPUs" => Look::usage((node.alloc_cpus, node.cpus)),
                     "Mem(G)" => Look::usage((node.alloc_memory, node.real_memory)),
-                    "GPUs" => {
-                        let (used, total, _) = node.gpus();
-                        Look::usage((used, total))
-                    }
+                    "GPUs" => Look::usage(node.gpu_usage()),
                     _ => Look::default(),
                 }
             },

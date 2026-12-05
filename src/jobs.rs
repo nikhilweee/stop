@@ -7,107 +7,66 @@ use crate::{
     slurm::{
         Message, Meta, SlurmNum, check_errors, fmt_minutes, fmt_secs, fmt_time, fmt_wall, now_or,
     },
-    table::{Column, Key},
+    table::{Column, Key, hidden},
 };
 
 /// The jobs table, given the time now. Off by default: Account to Exit.
 pub static COLUMNS: &[Column<Job, i64>] = &[
-    Column {
-        name: "JobID",
-        shown: true,
-        cell: |j, _| j.id(),
-        key: |j, _| Key::Num(j.job_id as i64),
-    },
-    Column {
-        name: "Name",
-        shown: true,
-        cell: |j, _| j.name.clone(),
-        key: |j, _| Key::text(&j.name),
-    },
-    Column {
-        name: "Partition",
-        shown: true,
-        cell: |j, _| j.partition.clone(),
-        key: |j, _| Key::text(&j.partition),
-    },
-    Column {
-        name: "State",
-        shown: true,
-        cell: |j, _| j.state().to_string(),
-        key: |j, _| Key::Num(j.state_rank()),
-    },
-    Column {
-        name: "Submit",
-        shown: true,
-        cell: |j, _| wall(j.submit_time),
-        key: |j, _| Key::num(j.submit_time.value()),
-    },
-    Column {
-        name: "Elapsed/Reason",
-        shown: true,
-        cell: |j, &now| match j.elapsed(now) {
+    Column::keyed("JobID", |j, _| j.id(), |j, _| Key::Num(j.job_id as i64)),
+    Column::text("Name", |j, _| j.name.clone()),
+    Column::text("Partition", |j, _| j.partition.clone()),
+    Column::keyed(
+        "State",
+        |j, _| j.state().to_string(),
+        |j, _| Key::Num(j.state_rank()),
+    ),
+    Column::keyed(
+        "Submit",
+        |j, _| wall(j.submit_time),
+        |j, _| Key::num(j.submit_time.value()),
+    ),
+    Column::keyed(
+        "Elapsed/Reason",
+        |j, &now| match j.elapsed(now) {
             Some(secs) => fmt_secs(secs),
             // Cancelled before it started.
             None if j.is_done() => "-".to_string(),
             None => j.state_reason.clone(),
         },
-        key: |j, &now| match j.elapsed(now) {
+        |j, &now| match j.elapsed(now) {
             Some(secs) => Key::Num(secs),
             None if j.is_done() => Key::Blank,
             None => Key::text(&j.state_reason),
         },
-    },
-    Column {
-        name: "TimeLimit",
-        shown: true,
-        cell: |j, _| fmt_minutes(j.time_limit),
-        key: |j, _| Key::limit(j.time_limit),
-    },
-    Column {
-        name: "Nodes",
-        shown: true,
-        cell: |j, _| j.nodes(),
-        key: |j, _| Key::text(&j.nodes()),
-    },
-    Column {
-        name: "GPUs",
-        shown: true,
-        cell: |j, _| j.gpus(),
-        key: |j, _| Key::num(j.gpus().split(' ').next().and_then(|n| n.parse().ok())),
-    },
-    Column {
-        name: "Account",
-        shown: false,
-        cell: |j, _| j.account.clone(),
-        key: |j, _| Key::text(&j.account),
-    },
-    Column {
-        name: "QOS",
-        shown: false,
-        cell: |j, _| j.qos.clone(),
-        key: |j, _| Key::text(&j.qos),
-    },
-    Column {
-        name: "Start",
-        shown: false,
-        cell: |j, _| wall(j.start_time),
-        key: |j, _| Key::num(j.start_time.value()),
-    },
-    Column {
-        name: "End",
-        shown: false,
-        cell: |j, _| wall(j.end_time),
-        key: |j, _| Key::num(j.end_time.value()),
-    },
-    Column {
-        name: "Exit",
-        shown: false,
-        cell: |j, _| j.exit.clone(),
-        key: |j, _| match j.exit.parse() {
-            Ok(code) => Key::Num(code),
-            Err(_) => Key::text(&j.exit),
-        },
-    },
+    ),
+    Column::keyed(
+        "TimeLimit",
+        |j, _| fmt_minutes(j.time_limit),
+        |j, _| Key::limit(j.time_limit),
+    ),
+    Column::text("Nodes", |j, _| j.nodes()),
+    Column::keyed(
+        "GPUs",
+        |j, _| j.gpus(),
+        |j, _| Key::num(j.gpus().split(' ').next().and_then(|n| n.parse().ok())),
+    ),
+    hidden(Column::text("Account", |j, _| j.account.clone())),
+    hidden(Column::text("QOS", |j, _| j.qos.clone())),
+    hidden(Column::keyed(
+        "Start",
+        |j, _| wall(j.start_time),
+        |j, _| Key::num(j.start_time.value()),
+    )),
+    hidden(Column::keyed(
+        "End",
+        |j, _| wall(j.end_time),
+        |j, _| Key::num(j.end_time.value()),
+    )),
+    hidden(Column::keyed(
+        "Exit",
+        |j, _| j.exit.clone(),
+        |j, _| j.exit.parse().map_or_else(|_| Key::text(&j.exit), Key::Num),
+    )),
 ];
 
 /// `Dec 04 13:18`, or `-` when unset.
