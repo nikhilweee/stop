@@ -84,6 +84,8 @@ impl Source {
         match self {
             Source::Local => "local".to_string(),
             Source::Ssh(host) => format!("ssh {host}"),
+            // The bundled demo needs no folder name; any other folder is worth showing.
+            Source::Fixtures(dir) if dir == Path::new("fixtures") => "fixtures".to_string(),
             Source::Fixtures(dir) => format!("fixtures {}", dir.display()),
         }
     }
@@ -309,6 +311,14 @@ fn on_path(bin: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn labels_name_the_source() {
+        let fixtures = |dir: &str| Source::Fixtures(dir.into()).label();
+        assert_eq!(fixtures("fixtures"), "fixtures");
+        assert_eq!(fixtures("../demo"), "fixtures ../demo");
+        assert_eq!(Source::Ssh("login".into()).label(), "ssh login");
+    }
 
     #[test]
     fn quotes_paths_for_the_remote_shell() {

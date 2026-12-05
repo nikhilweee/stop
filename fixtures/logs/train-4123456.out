@@ -5,3 +5,13 @@ epoch 1  10%epoch 1  50%epoch 1 100%  loss 0.812
 epoch 2 100%  loss 0.641
 epoch 3 100%  loss 0.533
 saved checkpoint ckpt/epoch3.pt
+[36meval[0m  epoch 3  acc 0.712
+epoch 4  10%epoch 4  60%epoch 4 100%  loss 0.471  lr 3.0e-4  1:42/epoch
+epoch 5  10%epoch 5  60%epoch 5 100%  loss 0.432  lr 3.0e-4  1:42/epoch
+epoch 6  10%epoch 6  60%epoch 6 100%  loss 0.398  lr 3.0e-4  1:42/epoch
+[36meval[0m  epoch 6  acc 0.781  [32mbest so far[0m  wrote ckpt/epoch6.pt
+epoch 7  10%epoch 7  60%epoch 7 100%  loss 0.377  lr 3.0e-4  1:42/epoch
+epoch 8  10%epoch 8  60%epoch 8 100%  loss 0.351  lr 3.0e-4  1:42/epoch
+epoch 9  10%epoch 9  60%epoch 9 100%  loss 0.338  lr 3.0e-4  1:42/epoch
+[36meval[0m  epoch 9  acc 0.804  [32mbest so far[0m  wrote ckpt/epoch9.pt
+epoch 10  12%epoch 10  41%

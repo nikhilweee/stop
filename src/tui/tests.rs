@@ -255,10 +255,10 @@ fn logs_view_tails_stdout_and_stderr() {
         .unwrap();
     assert!(lines[stderr_row + 1].starts_with(" Logs ─"), "{text}");
     assert!(
-        text.contains("epoch 1 100%  loss 0.812"),
+        text.contains("epoch 9 100%  loss 0.338"),
         "progress redraws collapse\n{text}"
     );
-    assert!(text.contains("saved checkpoint"), "{text}");
+    assert!(text.contains("epoch 10  41%"), "newest stdout line\n{text}");
     assert!(text.contains(" Stderr ─"), "{text}");
     assert!(
         text.contains("clipped to 1.0"),
@@ -273,7 +273,7 @@ fn logs_scroll_back_and_follow() {
     app.on_key(KeyCode::Up);
     assert_eq!(app.log_scroll, 2);
     let text = screen(&mut app);
-    assert!(!text.contains("saved checkpoint"), "{text}");
+    assert!(!text.contains("epoch 10  41%"), "{text}");
     assert!(
         text.contains("left)"),
         "fields stay pinned while logs scroll"
@@ -496,9 +496,9 @@ fn full_screen_logs_scroll_to_top_and_back() {
     app.on_key(KeyCode::Char('g'));
     let top = lines_of(&render_at(&mut app, 140, 6));
     assert!(top.contains("loading config"), "{top}");
-    assert!(!top.contains("saved checkpoint"), "{top}");
+    assert!(!top.contains("epoch 10  41%"), "{top}");
     app.on_key(KeyCode::Char('G'));
-    assert!(lines_of(&render_at(&mut app, 140, 6)).contains("saved checkpoint"));
+    assert!(lines_of(&render_at(&mut app, 140, 6)).contains("epoch 10  41%"));
     app.on_key(KeyCode::PageUp);
     assert!(app.log_scroll > 0);
 }

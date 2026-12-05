@@ -3,6 +3,8 @@
 A `top` for Slurm that shows your jobs and their logs, plus free CPUs and GPUs
 per partition.
 
+![stop showing a job list, the selected job's details and its logs](docs/jobs.png)
+
 ## Install
 
 On a Linux login node, download the static binary into `~/.local/bin`. On an ARM
@@ -21,6 +23,10 @@ brew install nikhilweee/tap/stop
 ```
 
 Or build from source with `cargo install --git https://github.com/nikhilweee/stop`.
+
+## Tour
+
+![A tour of stop: logs, filtering, sorting, columns and the cluster view](docs/demo.gif)
 
 ## Usage
 
@@ -74,6 +80,10 @@ rustup target add x86_64-unknown-linux-musl
 cargo build --release --target x86_64-unknown-linux-musl
 scp target/x86_64-unknown-linux-musl/release/stop <login-host>:.local/bin/
 ```
+
+The README images come from the made-up fixtures cluster. To render them again,
+install [vhs](https://github.com/charmbracelet/vhs) and tmux, then run
+`python3 docs/tapes/demo.py` after a release build.
 
 Pushing a `v*` tag runs the tests, builds the Linux and macOS binaries and attaches
 them to a GitHub release.
