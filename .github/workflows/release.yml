@@ -1,0 +1,52 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  check:
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: check
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-musl, name: stop-linux-x86_64 }
+          # Native ARM runner, so the smoke test below runs the binary for real.
+          - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, name: stop-linux-aarch64 }
+          - { os: macos-latest, target: aarch64-apple-darwin, name: stop-macos-arm64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - run: cargo build --release --locked --target ${{ matrix.target }}
+      - name: Smoke test
+        run: ./target/${{ matrix.target }}/release/stop --fixtures fixtures --once
+      # Unversioned names, so releases/latest/download/<name> always gets the newest.
+      - name: Package
+        run: |
+          mkdir dist
+          cp target/${{ matrix.target }}/release/stop dist/${{ matrix.name }}
+          cd dist && shasum -a 256 ${{ matrix.name }} > ${{ matrix.name }}.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: dist/*
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

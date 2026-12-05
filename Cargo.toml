@@ -2,6 +2,9 @@
 name = "stop"
 version = "0.1.0"
 edition = "2024"
+description = "A top for Slurm: your jobs, their logs, and free CPUs and GPUs per partition"
+license = "MIT"
+repository = "https://github.com/nikhilweee/stop"
 
 [dependencies]
 anyhow = "1.0.105"
@@ -11,3 +14,6 @@ ratatui = "0.30.2"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 toml = "0.9"
+
+[profile.release]
+strip = true

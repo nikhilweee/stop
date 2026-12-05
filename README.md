@@ -5,18 +5,22 @@ per partition.
 
 ## Install
 
-```bash
-cargo install --path .
-```
-
-Login nodes rarely have Rust. Build a static Linux binary on your machine and
-copy it over:
+On a Linux login node, download the static binary into `~/.local/bin`. On an ARM
+cluster, use `stop-linux-aarch64` instead.
 
 ```bash
-rustup target add x86_64-unknown-linux-musl
-cargo build --release --target x86_64-unknown-linux-musl
-scp target/x86_64-unknown-linux-musl/release/stop <login-host>:.local/bin/
+mkdir -p ~/.local/bin
+curl -fLo ~/.local/bin/stop https://github.com/nikhilweee/stop/releases/latest/download/stop-linux-x86_64
+chmod +x ~/.local/bin/stop
 ```
+
+On a Mac with Apple Silicon:
+
+```bash
+brew install nikhilweee/tap/stop
+```
+
+Or build from source with `cargo install --git https://github.com/nikhilweee/stop`.
 
 ## Usage
 
@@ -60,4 +64,16 @@ it (again to reverse). Your columns and sort, and the `c` `w` `n` toggles, are s
 `~/.config/stop/config.toml`, or under `$XDG_CONFIG_HOME` when it is set. `--once` uses
 them too.
 
-Run tests with `cargo test` and lint with `cargo clippy --all-targets`.
+## Development
+
+Run tests with `cargo test` and lint with `cargo clippy --all-targets`. To try a
+change on a cluster, build a static binary and copy it over:
+
+```bash
+rustup target add x86_64-unknown-linux-musl
+cargo build --release --target x86_64-unknown-linux-musl
+scp target/x86_64-unknown-linux-musl/release/stop <login-host>:.local/bin/
+```
+
+Pushing a `v*` tag runs the tests, builds the Linux and macOS binaries and attaches
+them to a GitHub release.
