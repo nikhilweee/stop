@@ -20,7 +20,12 @@ use ratatui::{
 };
 
 use super::{Action, App, Tab};
-use crate::{cluster::Cluster, jobs::Job, logs::LogTarget, source::Source};
+use crate::{
+    cluster::Cluster,
+    jobs::Job,
+    logs::{LogTarget, Tail},
+    source::{LineCounts, Source},
+};
 
 const REFRESH: Duration = Duration::from_secs(5);
 /// sacct is slower than squeue and finished jobs change rarely.
@@ -89,7 +94,7 @@ pub fn run(
 /// Tails whatever target it was last given, every `LOG_REFRESH` and on each new target.
 struct Tailer {
     targets: Sender<Option<LogTarget>>,
-    results: Receiver<(LogTarget, Result<Vec<String>>)>,
+    results: Receiver<(LogTarget, Result<Vec<Tail>>)>,
 }
 
 impl Tailer {
@@ -98,6 +103,7 @@ impl Tailer {
         let (result_tx, results) = mpsc::channel();
         thread::spawn(move || {
             let mut target = None;
+            let mut counts = LineCounts::new();
             loop {
                 match targets_rx.recv_timeout(LOG_REFRESH) {
                     Ok(t) => {
@@ -108,7 +114,9 @@ impl Tailer {
                     Err(RecvTimeoutError::Disconnected) => return,
                 }
                 if let Some(t) = &target
-                    && result_tx.send((t.clone(), source.tail(t))).is_err()
+                    && result_tx
+                        .send((t.clone(), source.tail(t, &mut counts)))
+                        .is_err()
                 {
                     return;
                 }

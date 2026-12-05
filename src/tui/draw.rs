@@ -33,6 +33,9 @@ impl App {
             Tab::Jobs => self.draw_jobs(frame, body),
             Tab::Cluster => self.draw_cluster(frame, body),
         }
+        if !self.full_logs {
+            self.dim_unfocused(frame);
+        }
 
         let error = match self.tab {
             Tab::Jobs => self
@@ -44,15 +47,16 @@ impl App {
             Tab::Cluster => self.cluster.error.as_ref(),
         }
         .or(self.config_error.as_ref());
+        // Keys that work everywhere come first, then the ones for this panel.
         let hints = match (self.tab, self.focus) {
             _ if self.full_logs => {
-                " esc back  j/k pgup/pgdn scroll  g top  G follow  v verbatim  w wrap  ? help"
-            }
-            (Tab::Jobs, Focus::Bottom) => {
-                " ←/→ tabs  tab panel  G follow  enter full screen  / filter  o options  ? help  q quit"
+                " esc back  ? help  j/k pgup/pgdn scroll  g top  G follow  v verbatim  w wrap  n numbers"
             }
             (Tab::Jobs, Focus::Top) => {
-                " ←/→ tabs  tab panel  enter logs  c finished  / filter  o options  ? help  q quit"
+                " ←/→ tabs  tab panel  / filter  o options  ? help  q quit  enter logs  c finished"
+            }
+            (Tab::Jobs, Focus::Bottom) => {
+                " ←/→ tabs  tab panel  / filter  o options  ? help  q quit  enter fullscreen  w wrap"
             }
             _ => " ←/→ tabs  tab panel  / filter  o options  ? help  q quit",
         };
@@ -74,6 +78,42 @@ impl App {
         }
     }
 
+    /// Fades the panel without focus so the eye lands on the one with it. The top
+    /// table keeps its selected row bright: the bottom panel is about that row.
+    fn dim_unfocused(&self, frame: &mut Frame) {
+        let faded = Style::new().dim();
+        let buf = frame.buffer_mut();
+        if self.focus == Focus::Top {
+            buf.set_style(self.hits.bottom, faded);
+            return;
+        }
+        let area = self.hits.top;
+        let top = match self.tab {
+            Tab::Jobs => Which::Jobs,
+            Tab::Cluster => Which::Partitions,
+        };
+        let state = &self.panes[top].state;
+        let row = state.selected().map(|i| {
+            let y = area.y + TABLE_CHROME + i.saturating_sub(state.offset()) as u16;
+            y.min(area.bottom())
+        });
+        let Some(y) = row else {
+            buf.set_style(area, faded);
+            return;
+        };
+        let above = Rect {
+            height: y - area.y,
+            ..area
+        };
+        let below = Rect {
+            y: y + 1,
+            height: area.bottom().saturating_sub(y + 1),
+            ..area
+        };
+        buf.set_style(above, faded);
+        buf.set_style(below, faded);
+    }
+
     fn draw_title(&mut self, frame: &mut Frame, area: Rect) {
         let (user, cluster) = match (&self.jobs.data, &self.cluster.data) {
             (Some(q), _) => (q.meta.client.user.as_str(), q.meta.slurm.cluster.as_str()),
@@ -93,7 +133,9 @@ impl App {
             self.hits.tabs.push((x, x + width, *tab));
             x += width + 1;
             tabs.push(if *tab == self.tab {
-                Span::from(label).fg(Color::Black).bg(Color::Cyan).bold()
+                // Reversed, so the text takes the terminal's own background: themes often
+                // map "black" to something else.
+                Span::from(label).fg(Color::Cyan).reversed().bold()
             } else {
                 Span::from(label)
             });
@@ -222,12 +264,25 @@ impl App {
                 .map(|(_, w)| Constraint::Fill(w)),
         )
         .split(area);
-        // Long lines wrap; the blank before each line leaves one column less.
-        let room = if self.wrap {
-            (area.width as usize).saturating_sub(1)
-        } else {
-            usize::MAX
-        };
+        let width = area.width as usize;
+        // Each section's number gutter, and the room its lines wrap in.
+        let layout: Vec<(usize, usize)> = logs
+            .sections
+            .iter()
+            .map(|s| {
+                let gutter = match s.first_line.filter(|_| self.numbers) {
+                    Some(first) => (first + s.lines.len() as u64).to_string().len() + 1,
+                    None => 0,
+                };
+                // The blank before each line leaves one column less.
+                let room = if self.wrap {
+                    width.saturating_sub(gutter + 1).max(1)
+                } else {
+                    usize::MAX
+                };
+                (gutter, room)
+            })
+            .collect();
         let body_rows = |a: &Rect| a.height.saturating_sub(1) as usize;
         // Scrolling counts screen rows. Never scroll past a full screen of the longest
         // file's first rows.
@@ -235,7 +290,8 @@ impl App {
             .sections
             .iter()
             .zip(areas.iter())
-            .map(|(s, a)| {
+            .zip(&layout)
+            .map(|((s, a), &(_, room))| {
                 let rows: usize = s
                     .shown(verbatim)
                     .iter()
@@ -246,12 +302,28 @@ impl App {
             .max()
             .unwrap_or(0);
         self.log_scroll = self.log_scroll.min(max_scroll);
-        for (section, &area) in logs.sections.iter().zip(areas.iter()) {
+        for ((section, &area), &(gutter, room)) in
+            logs.sections.iter().zip(areas.iter()).zip(&layout)
+        {
+            let shown = section.shown(verbatim);
+            let first = section.first_line.unwrap_or(1);
             // Wrap only from the newest line back to the top of the screen.
             let wanted = self.log_scroll + body_rows(&area);
             let mut rows: Vec<Line> = Vec::new();
-            for line in section.shown(verbatim).iter().rev() {
-                rows.extend(wrap(line, room).into_iter().rev());
+            for (i, line) in shown.iter().enumerate().rev() {
+                let mut wrapped = wrap(line, room);
+                for (r, row) in wrapped.iter_mut().enumerate() {
+                    // Only a line's first row carries its number.
+                    let number = match r {
+                        0 if gutter > 0 => format!(" {:>w$} ", first + i as u64, w = gutter - 1),
+                        _ => " ".repeat(gutter + 1),
+                    };
+                    // Dim rather than gray, so a dimmed panel fades them to the same shade as the rest.
+                    let mut spans = vec![Span::from(number).dim()];
+                    spans.append(&mut row.spans);
+                    *row = Line::from(spans);
+                }
+                rows.extend(wrapped.into_iter().rev());
                 if rows.len() >= wanted {
                     break;
                 }
@@ -259,19 +331,15 @@ impl App {
             rows.truncate(wanted);
             let visible = rows.split_off(self.log_scroll.min(rows.len()));
             // The full path is already in the Stdout/Stderr rows above.
-            let rule = "─".repeat((area.width as usize).saturating_sub(section.label.len() + 3));
+            let rule = "─".repeat(width.saturating_sub(section.label.len() + 3));
             let mut lines = vec![Line::from(vec![
                 Span::from(format!(" {} ", section.label)).bold(),
                 Span::from(rule).fg(Color::DarkGray),
             ])];
-            if section.shown(verbatim).is_empty() {
+            if shown.is_empty() {
                 lines.push(Line::from(" (empty)").dim());
             }
-            lines.extend(visible.into_iter().rev().map(|l| {
-                let mut spans = vec![Span::from(" ")];
-                spans.extend(l.spans);
-                Line::from(spans)
-            }));
+            lines.extend(visible.into_iter().rev());
             frame.render_widget(Paragraph::new(lines), area);
         }
     }
@@ -444,6 +512,7 @@ const HELP: &[(&str, &[(&str, &str)])] = &[
             ("g or home", "jump to the top"),
             ("G or end", "follow new output"),
             ("w", "wrap long lines or cut them"),
+            ("n", "show or hide line numbers"),
         ],
     ),
     (
@@ -451,7 +520,7 @@ const HELP: &[(&str, &[(&str, &str)])] = &[
         &[
             ("v", "rendered or verbatim"),
             ("esc or q", "go back"),
-            ("j/k pgup/pgdn g G w", "as in details"),
+            ("j/k pgup/pgdn g G w n", "as in details"),
         ],
     ),
     (

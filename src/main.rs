@@ -51,7 +51,8 @@ fn main() -> Result<()> {
     let source = Source::choose(cli.ssh, cli.fixtures)?;
     let path = config::path();
     if cli.once {
-        // Same columns and sort as the TUI; a broken config falls back to the defaults.
+        // Same columns, sort and finished jobs as the TUI; a broken config falls back to the
+        // defaults.
         let saved = path
             .as_deref()
             .and_then(|p| config::load(p).map_err(|e| eprintln!("stop: {e:#}")).ok())
@@ -61,6 +62,7 @@ fn main() -> Result<()> {
                 let queue = source.fetch_jobs()?;
                 let done = match cli.since {
                     0 => Vec::new(),
+                    _ if !saved.show.finished => Vec::new(),
                     secs => source.fetch_done(secs)?,
                 };
                 let (view, _) = View::new(jobs::COLUMNS, &saved.jobs);

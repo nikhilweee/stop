@@ -44,9 +44,18 @@ impl LogTarget {
     }
 }
 
+/// The end of one log file, cut to whole lines.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Tail {
+    pub text: String,
+    /// The file's line number of the first line; None when `text` is an error.
+    pub first_line: Option<u64>,
+}
+
 /// Tail of one file, ready to draw.
 pub struct Section {
     pub label: &'static str,
+    pub first_line: Option<u64>,
     /// Progress redraws collapsed and ANSI colors turned into styles.
     pub lines: Vec<Line<'static>>,
     /// Every byte shown, control characters as `^[`-style escapes.
@@ -69,30 +78,19 @@ pub struct Logs {
 }
 
 impl Logs {
-    pub fn new(target: &LogTarget, contents: Vec<String>) -> Self {
+    pub fn new(target: &LogTarget, tails: Vec<Tail>) -> Self {
         let sections = target
             .files
             .iter()
-            .zip(contents)
-            .map(|((label, _), text)| {
-                let text = whole_lines(&text, target.bytes);
-                Section {
-                    label,
-                    lines: styled(text),
-                    verbatim: text.lines().map(|l| Line::from(verbatim(l))).collect(),
-                }
+            .zip(tails)
+            .map(|((label, _), tail)| Section {
+                label,
+                first_line: tail.first_line,
+                lines: styled(&tail.text),
+                verbatim: tail.text.lines().map(|l| Line::from(verbatim(l))).collect(),
             })
             .collect();
         Self { sections }
-    }
-}
-
-/// Drops the partial first line of a tail that was cut off at `bytes`.
-fn whole_lines(text: &str, bytes: u64) -> &str {
-    if text.len() as u64 >= bytes {
-        text.split_once('\n').map_or("", |(_, rest)| rest)
-    } else {
-        text
     }
 }
 
@@ -287,13 +285,6 @@ mod tests {
     fn verbatim_shows_control_characters() {
         assert_eq!(verbatim("\x1b[32mok\x1b[0m 50%\r"), "^[[32mok^[[0m 50%^M");
         assert_eq!(verbatim("a\tb\x7f"), "a    b^?");
-    }
-
-    #[test]
-    fn drops_partial_first_line_of_full_tail() {
-        let text = format!("partial\n{}", "x".repeat(TAIL_BYTES as usize));
-        assert!(whole_lines(&text, TAIL_BYTES).starts_with('x'));
-        assert_eq!(whole_lines("short\n", TAIL_BYTES), "short\n");
     }
 
     #[test]

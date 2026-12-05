@@ -7,7 +7,7 @@ use ratatui::{
 };
 
 use super::{draw::BAR_WIDTH, *};
-use crate::source::Source;
+use crate::source::{LineCounts, Source};
 
 fn fixtures() -> Source {
     Source::Fixtures("fixtures".into())
@@ -19,6 +19,21 @@ fn app(tab: Tab) -> App {
     app.apply_done(fixtures().fetch_done(DEFAULT_SINCE));
     app.apply_cluster(fixtures().fetch_cluster());
     app
+}
+
+fn tail(target: &LogTarget) -> Result<Vec<Tail>> {
+    fixtures().tail(target, &mut LineCounts::new())
+}
+
+/// Whole files, numbered from their first line.
+fn tails(texts: &[&str]) -> Vec<Tail> {
+    texts
+        .iter()
+        .map(|t| Tail {
+            text: t.to_string(),
+            first_line: Some(1),
+        })
+        .collect()
 }
 
 fn job_ids(app: &App) -> Vec<u64> {
@@ -170,8 +185,10 @@ fn headers_and_active_tab_are_inverted_and_nothing_is_underlined() {
     assert!(!reversed(3), "selected row");
     let title = lines_of(&buf).lines().next().unwrap().to_string();
     let x = |s: &str| title.find(s).unwrap() as u16;
-    assert_eq!(buf[(x("2 Cluster"), 0)].bg, Color::Cyan);
-    assert_ne!(buf[(x("1 Jobs"), 0)].bg, Color::Cyan);
+    let active =
+        |c: &ratatui::buffer::Cell| c.fg == Color::Cyan && c.modifier.contains(Modifier::REVERSED);
+    assert!(active(&buf[(x("2 Cluster"), 0)]));
+    assert!(!active(&buf[(x("1 Jobs"), 0)]));
     for tab in Tab::ALL {
         let buf = render(&mut app(tab));
         let underlined = |c: &ratatui::buffer::Cell| c.modifier.contains(Modifier::UNDERLINED);
@@ -223,7 +240,7 @@ fn logs_app() -> App {
     let mut app = app(Tab::Jobs);
     app.on_key(KeyCode::Tab);
     let target = app.log_target().expect("running job has logs");
-    app.apply_logs(&target, fixtures().tail(&target));
+    app.apply_logs(&target, tail(&target));
     app
 }
 
@@ -277,7 +294,7 @@ fn logs_from_a_previous_job_are_dropped() {
     app.on_key(KeyCode::Tab);
     app.on_key(KeyCode::Char('j'));
     assert!(app.logs.is_none(), "moving the cursor clears logs");
-    app.apply_logs(&old, Ok(vec!["stale".into()]));
+    app.apply_logs(&old, Ok(tails(&["stale"])));
     assert!(app.logs.is_none());
 }
 
@@ -322,7 +339,7 @@ fn finished_jobs_show_exit_and_logs() {
     let mut app = app(Tab::Jobs);
     select(&mut app, 4123390);
     let target = app.log_target().expect("finished job has logs");
-    app.apply_logs(&target, fixtures().tail(&target));
+    app.apply_logs(&target, tail(&target));
     let text = screen(&mut app);
     assert!(text.contains("(ran 45:00)"), "{text}");
     assert!(text.contains("success rate 0.84"), "{text}");
@@ -428,7 +445,7 @@ fn full_logs_app() -> App {
     assert!(app.full_logs);
     let target = app.log_target().unwrap();
     assert_eq!(target.bytes, FULL_TAIL_BYTES);
-    app.apply_logs(&target, fixtures().tail(&target));
+    app.apply_logs(&target, tail(&target));
     app
 }
 
@@ -671,6 +688,34 @@ fn options_toggle_reorder_and_save_columns() {
 }
 
 #[test]
+fn toggles_survive_a_restart() {
+    let dir = std::env::temp_dir().join(format!("stop-toggles-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let path = dir.join("config.toml");
+    let mut app = app(Tab::Jobs);
+    app.use_config(path.clone());
+    assert!(app.show_done && app.wrap && app.numbers, "on by default");
+    app.on_key(KeyCode::Char('c'));
+    app.on_key(KeyCode::Tab);
+    app.on_key(KeyCode::Char('w'));
+    app.on_key(KeyCode::Char('n'));
+    let show = config::load(&path).unwrap().show;
+    assert!(
+        !show.finished && !show.wrap && !show.line_numbers,
+        "{show:?}"
+    );
+
+    let mut again = super::tests::app(Tab::Jobs);
+    again.use_config(path.clone());
+    assert!(!again.show_done && !again.wrap && !again.numbers);
+    // Saved as shown, `--since 0` still starts with finished jobs hidden.
+    again.on_key(KeyCode::Char('c'));
+    let mut hidden = App::new("fixtures".into(), Tab::Jobs, 0);
+    hidden.use_config(path);
+    assert!(!hidden.show_done);
+}
+
+#[test]
 fn broken_config_warns_and_uses_defaults() {
     let dir = std::env::temp_dir().join(format!("stop-broken-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
@@ -785,7 +830,7 @@ fn long_log_lines_wrap_and_scroll_by_row() {
     let mut app = full_logs_app();
     let target = app.log_target().unwrap();
     let long = format!("START {} END", "x".repeat(200));
-    app.apply_logs(&target, Ok(vec![format!("first\n{long}\n"), String::new()]));
+    app.apply_logs(&target, Ok(tails(&[&format!("first\n{long}\n"), ""])));
     let text = lines_of(&render_at(&mut app, 80, 30));
     assert!(text.contains("START") && text.contains("END"), "{text}");
     assert!(text.contains("first"), "{text}");
@@ -799,4 +844,71 @@ fn long_log_lines_wrap_and_scroll_by_row() {
     let cut = lines_of(&render_at(&mut app, 120, 30));
     assert!(cut.contains("[no wrap]") && cut.contains("START"), "{cut}");
     assert!(!cut.contains("END"), "cut at the edge\n{cut}");
+}
+
+#[test]
+fn unfocused_panel_is_dimmed_but_the_selected_row() {
+    let dim = |buf: &Buffer, y: u16| buf[(0, y)].modifier.contains(Modifier::DIM);
+    for (tab, top) in [(Tab::Jobs, Which::Jobs), (Tab::Cluster, Which::Partitions)] {
+        let mut app = app(tab);
+        let buf = render(&mut app);
+        let (area, bottom) = (app.hits.top, app.hits.bottom);
+        let rows = (area.y + TABLE_CHROME)..area.bottom();
+        assert!(!rows.clone().any(|y| dim(&buf, y)), "{tab:?} top focused");
+        assert!(dim(&buf, bottom.y), "{tab:?} bottom faded");
+
+        app.on_key(KeyCode::Tab);
+        let buf = render(&mut app);
+        let cursor = area.y + TABLE_CHROME + app.panes[top].state.selected().unwrap() as u16;
+        let bright: Vec<u16> = rows.filter(|&y| !dim(&buf, y)).collect();
+        assert_eq!(bright, [cursor], "{tab:?} only the cursor row stays bright");
+        assert!(!dim(&buf, bottom.y), "{tab:?} bottom focused");
+    }
+}
+
+#[test]
+fn log_lines_carry_their_file_line_number() {
+    let mut app = logs_app();
+    let target = app.log_target().unwrap();
+    let long = format!("START {} END", "x".repeat(200));
+    let tail = Tail {
+        text: format!("ninety-nine\n{long}\n"),
+        first_line: Some(99),
+    };
+    app.apply_logs(&target, Ok(vec![tail, Tail::default()]));
+    let text = screen(&mut app);
+    let lines: Vec<&str> = text.lines().collect();
+    let at = lines
+        .iter()
+        .position(|l| l.contains("ninety-nine"))
+        .unwrap();
+    // The gutter fits 100; a wrapped row leaves it blank.
+    assert!(lines[at].starts_with("  99 ninety-nine"), "{text}");
+    assert!(lines[at + 1].starts_with(" 100 START"), "{text}");
+    assert!(lines[at + 2].starts_with("     xxx"), "{text}");
+
+    app.on_key(KeyCode::Char('n'));
+    let text = screen(&mut app);
+    assert!(
+        text.contains("\n ninety-nine") && !text.contains(" 99 "),
+        "{text}"
+    );
+}
+
+#[test]
+fn hints_lead_with_the_keys_that_work_everywhere() {
+    let common = " ←/→ tabs  tab panel  / filter  o options  ? help  q quit";
+    let status = |app: &mut App| screen(app).lines().last().unwrap().trim_end().to_string();
+    let mut app = app(Tab::Jobs);
+    assert_eq!(
+        status(&mut app),
+        format!("{common}  enter logs  c finished")
+    );
+    app.on_key(KeyCode::Tab);
+    assert_eq!(
+        status(&mut app),
+        format!("{common}  enter fullscreen  w wrap")
+    );
+    app.on_key(KeyCode::Right);
+    assert_eq!(status(&mut app), common);
 }

@@ -17,9 +17,9 @@ use ratatui::{
 
 use crate::{
     cluster::{self, Cluster, NODE_COLUMNS, PARTITION_COLUMNS, PartitionSummary},
-    config::{self, Config},
+    config::{self, Config, Show},
     jobs::{self, Job, Squeue},
-    logs::{FULL_TAIL_BYTES, LogTarget, Logs, TAIL_BYTES},
+    logs::{FULL_TAIL_BYTES, LogTarget, Logs, TAIL_BYTES, Tail},
     table::View,
 };
 
@@ -136,8 +136,9 @@ impl Panes {
         (!unknown.is_empty()).then(|| format!("config: unknown columns {}", unknown.join(", ")))
     }
 
-    fn config(&self) -> Config {
+    fn config(&self, show: Show) -> Config {
         Config {
+            show,
             jobs: self[Which::Jobs].view.save(jobs::COLUMNS),
             partitions: self[Which::Partitions].view.save(PARTITION_COLUMNS),
             nodes: self[Which::Nodes].view.save(NODE_COLUMNS),
@@ -230,6 +231,8 @@ pub struct App {
     verbatim: bool,
     /// Long log lines wrap instead of being cut at the panel's edge.
     wrap: bool,
+    /// Log lines carry their line number in the file.
+    numbers: bool,
     /// The `?` overlay listing every key.
     help: bool,
     options: Option<Options>,
@@ -278,6 +281,7 @@ impl App {
             full_logs: false,
             verbatim: false,
             wrap: true,
+            numbers: true,
             help: false,
             options: None,
             panes: Panes::new(),
@@ -288,7 +292,7 @@ impl App {
         }
     }
 
-    /// Takes columns and sorts from the config file, and saves later picks there.
+    /// Takes columns, sorts and toggles from the config file, and saves later picks there.
     fn use_config(&mut self, path: PathBuf) {
         let (config, error) = match config::load(&path) {
             Ok(config) => (config, None),
@@ -296,15 +300,33 @@ impl App {
         };
         self.config_error = self.panes.pick(&config).or(error);
         self.config_path = Some(path);
+        // `--since 0` still starts with finished jobs hidden.
+        self.show_done &= config.show.finished;
+        self.wrap = config.show.wrap;
+        self.numbers = config.show.line_numbers;
         self.resort();
     }
 
     fn save_config(&mut self) {
-        if let Some(path) = &self.config_path {
-            self.config_error = config::save(path, &self.panes.config())
-                .err()
-                .map(|e| format!("{e:#}"));
-        }
+        let Some(path) = &self.config_path else {
+            return;
+        };
+        let config = self.panes.config(Show {
+            finished: self.show_done,
+            wrap: self.wrap,
+            line_numbers: self.numbers,
+        });
+        self.config_error = config::save(path, &config).err().map(|e| format!("{e:#}"));
+    }
+
+    fn toggle_wrap(&mut self) {
+        self.wrap = !self.wrap;
+        self.save_config();
+    }
+
+    fn toggle_numbers(&mut self) {
+        self.numbers = !self.numbers;
+        self.save_config();
     }
 
     /// The table that sort keys and `o` act on: the jobs table on its tab, else the
@@ -448,7 +470,7 @@ impl App {
 
     /// Ignores tails that arrive after the cursor moved to another job, or after the view
     /// switched between the panel and full screen (which read different amounts).
-    pub fn apply_logs(&mut self, target: &LogTarget, result: Result<Vec<String>>) {
+    pub fn apply_logs(&mut self, target: &LogTarget, result: Result<Vec<Tail>>) {
         if self.log_target().as_ref() != Some(target) {
             return;
         }
@@ -524,7 +546,8 @@ impl App {
                     Focus::Bottom => Focus::Top,
                 };
             }
-            KeyCode::Char('w') => self.wrap = !self.wrap,
+            KeyCode::Char('w') => self.toggle_wrap(),
+            KeyCode::Char('n') => self.toggle_numbers(),
             KeyCode::Char('j') | KeyCode::Down => self.move_by(1),
             KeyCode::Char('k') | KeyCode::Up => self.move_by(-1),
             KeyCode::PageDown => self.move_by(self.page()),
@@ -534,6 +557,7 @@ impl App {
             KeyCode::Char('g') | KeyCode::Home => self.log_scroll = usize::MAX,
             KeyCode::Char('c') => {
                 self.show_done = !self.show_done;
+                self.save_config();
                 self.resort();
             }
             KeyCode::Enter if self.tab == Tab::Jobs && self.log_target().is_some() => {
@@ -603,7 +627,8 @@ impl App {
             }
             KeyCode::Char('r') => return Some(Action::Refresh),
             KeyCode::Char('v') => self.verbatim = !self.verbatim,
-            KeyCode::Char('w') => self.wrap = !self.wrap,
+            KeyCode::Char('w') => self.toggle_wrap(),
+            KeyCode::Char('n') => self.toggle_numbers(),
             KeyCode::Char('j') | KeyCode::Down => self.scroll_logs(1),
             KeyCode::Char('k') | KeyCode::Up => self.scroll_logs(-1),
             KeyCode::PageDown => self.scroll_logs(self.page()),

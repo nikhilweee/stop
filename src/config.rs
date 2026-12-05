@@ -1,4 +1,5 @@
-//! `~/.config/stop/config.toml`: the columns and sort the user picked for each table.
+//! `~/.config/stop/config.toml`: the columns and sort the user picked for each table, and
+//! which optional things are shown.
 
 use std::{
     fs,
@@ -13,9 +14,31 @@ use crate::table::Saved;
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
+    pub show: Show,
     pub jobs: Saved,
     pub partitions: Saved,
     pub nodes: Saved,
+}
+
+/// The `c`, `w` and `n` toggles.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Show {
+    /// Jobs that ended recently, below the queue.
+    pub finished: bool,
+    /// Long log lines wrap instead of being cut at the edge.
+    pub wrap: bool,
+    pub line_numbers: bool,
+}
+
+impl Default for Show {
+    fn default() -> Self {
+        Self {
+            finished: true,
+            wrap: true,
+            line_numbers: true,
+        }
+    }
 }
 
 /// `$XDG_CONFIG_HOME/stop/config.toml`, else under `~/.config`.
@@ -78,9 +101,14 @@ mod tests {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(&path, "[jobs\n").unwrap();
         assert!(load(&path).is_err());
-        fs::write(&path, "[nodes]\nsort = \"Load\"\n").unwrap();
+        fs::write(&path, "[nodes]\nsort = \"Load\"\n[show]\nwrap = false\n").unwrap();
         let config = load(&path).unwrap();
         assert_eq!(config.nodes.sort, "Load");
+        let show = Show {
+            wrap: false,
+            ..Show::default()
+        };
+        assert_eq!(config.show, show, "unset toggles stay on");
         assert!(config.nodes.columns.is_empty() && config.jobs == Saved::default());
     }
 }
