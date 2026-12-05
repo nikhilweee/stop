@@ -44,6 +44,7 @@ Add `--once` to print the table and exit.
 | `/`                | filter rows as you type, `enter` keeps the filter |
 | `esc`              | clear the filter                                  |
 | `v`                | in full-screen logs, show raw control characters  |
+| `w`                | wrap long log lines, or cut them at the edge      |
 | `r`                | refresh                                           |
 | `?`                | list every key                                    |
 | `q` or `ctrl+c`    | quit                                              |

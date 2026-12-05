@@ -9,7 +9,12 @@ use ratatui::{
 };
 
 use super::*;
-use crate::{cluster::NodeClass, slurm::column_widths, table::Column};
+use crate::{
+    cluster::NodeClass,
+    logs::{wrap, wrapped_rows},
+    slurm::column_widths,
+    table::Column,
+};
 
 impl App {
     pub fn draw(&mut self, frame: &mut Frame) {
@@ -41,11 +46,7 @@ impl App {
         .or(self.config_error.as_ref());
         let hints = match (self.tab, self.focus) {
             _ if self.full_logs => {
-                if self.verbatim {
-                    " esc back  j/k pgup/pgdn scroll  g top  G follow  v rendered  ? help"
-                } else {
-                    " esc back  j/k pgup/pgdn scroll  g top  G follow  v verbatim  ? help"
-                }
+                " esc back  j/k pgup/pgdn scroll  g top  G follow  v verbatim  w wrap  ? help"
             }
             (Tab::Jobs, Focus::Bottom) => {
                 " ←/→ tabs  tab panel  G follow  enter full screen  / filter  o options  ? help  q quit"
@@ -221,40 +222,54 @@ impl App {
                 .map(|(_, w)| Constraint::Fill(w)),
         )
         .split(area);
-        // Never scroll past a full screen of the longest file's first lines.
+        // Long lines wrap; the blank before each line leaves one column less.
+        let room = if self.wrap {
+            (area.width as usize).saturating_sub(1)
+        } else {
+            usize::MAX
+        };
+        let body_rows = |a: &Rect| a.height.saturating_sub(1) as usize;
+        // Scrolling counts screen rows. Never scroll past a full screen of the longest
+        // file's first rows.
         let max_scroll = logs
             .sections
             .iter()
             .zip(areas.iter())
             .map(|(s, a)| {
-                s.lines
-                    .len()
-                    .saturating_sub(a.height.saturating_sub(1) as usize)
+                let rows: usize = s
+                    .shown(verbatim)
+                    .iter()
+                    .map(|l| wrapped_rows(l, room))
+                    .sum();
+                rows.saturating_sub(body_rows(a))
             })
             .max()
             .unwrap_or(0);
         self.log_scroll = self.log_scroll.min(max_scroll);
         for (section, &area) in logs.sections.iter().zip(areas.iter()) {
-            let shown = if verbatim {
-                &section.verbatim
-            } else {
-                &section.lines
-            };
-            let body_rows = area.height.saturating_sub(1) as usize;
-            let end = shown.len().saturating_sub(self.log_scroll);
-            let start = end.saturating_sub(body_rows);
+            // Wrap only from the newest line back to the top of the screen.
+            let wanted = self.log_scroll + body_rows(&area);
+            let mut rows: Vec<Line> = Vec::new();
+            for line in section.shown(verbatim).iter().rev() {
+                rows.extend(wrap(line, room).into_iter().rev());
+                if rows.len() >= wanted {
+                    break;
+                }
+            }
+            rows.truncate(wanted);
+            let visible = rows.split_off(self.log_scroll.min(rows.len()));
             // The full path is already in the Stdout/Stderr rows above.
             let rule = "─".repeat((area.width as usize).saturating_sub(section.label.len() + 3));
             let mut lines = vec![Line::from(vec![
                 Span::from(format!(" {} ", section.label)).bold(),
                 Span::from(rule).fg(Color::DarkGray),
             ])];
-            if shown.is_empty() {
+            if section.shown(verbatim).is_empty() {
                 lines.push(Line::from(" (empty)").dim());
             }
-            lines.extend(shown[start..end].iter().map(|l| {
+            lines.extend(visible.into_iter().rev().map(|l| {
                 let mut spans = vec![Span::from(" ")];
-                spans.extend(l.spans.iter().cloned());
+                spans.extend(l.spans);
                 Line::from(spans)
             }));
             frame.render_widget(Paragraph::new(lines), area);
@@ -268,8 +283,9 @@ impl App {
             Some(job) => format!("{} {}  {}", job.id(), job.name, job.stdout_expanded),
             None => "Logs".to_string(),
         };
-        let mode = if self.verbatim { "  [verbatim]" } else { "" };
-        let block = panel(format!("{title}{mode}"), true);
+        let verbatim = if self.verbatim { "  [verbatim]" } else { "" };
+        let nowrap = if self.wrap { "" } else { "  [no wrap]" };
+        let block = panel(format!("{title}{verbatim}{nowrap}"), true);
         let inner = block.inner(area);
         frame.render_widget(block, area);
         self.hits.logs = inner;
@@ -427,6 +443,7 @@ const HELP: &[(&str, &[(&str, &str)])] = &[
             ("pgup/pgdn", "scroll a page"),
             ("g or home", "jump to the top"),
             ("G or end", "follow new output"),
+            ("w", "wrap long lines or cut them"),
         ],
     ),
     (
@@ -434,7 +451,7 @@ const HELP: &[(&str, &[(&str, &str)])] = &[
         &[
             ("v", "rendered or verbatim"),
             ("esc or q", "go back"),
-            ("j/k pgup/pgdn g G", "scroll as in details"),
+            ("j/k pgup/pgdn g G w", "as in details"),
         ],
     ),
     (

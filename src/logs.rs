@@ -53,6 +53,17 @@ pub struct Section {
     pub verbatim: Vec<Line<'static>>,
 }
 
+impl Section {
+    /// Rendered lines, or with control characters spelled out.
+    pub fn shown(&self, verbatim: bool) -> &[Line<'static>] {
+        if verbatim {
+            &self.verbatim
+        } else {
+            &self.lines
+        }
+    }
+}
+
 pub struct Logs {
     pub sections: Vec<Section>,
 }
@@ -204,6 +215,41 @@ pub fn verbatim(line: &str) -> String {
     out
 }
 
+/// Splits a line into rows of at most `width` columns, keeping each span's style, so
+/// long log lines wrap instead of being cut at the panel's edge.
+pub fn wrap(line: &Line<'static>, width: usize) -> Vec<Line<'static>> {
+    let width = width.max(1);
+    let mut rows = vec![Line::default()];
+    let mut used = 0;
+    for span in &line.spans {
+        let mut chunk = String::new();
+        for c in span.content.chars() {
+            let w = Span::raw(c.to_string()).width();
+            if used + w > width && used > 0 {
+                let row = rows.last_mut().unwrap();
+                row.spans
+                    .push(Span::styled(std::mem::take(&mut chunk), span.style));
+                rows.push(Line::default());
+                used = 0;
+            }
+            chunk.push(c);
+            used += w;
+        }
+        if !chunk.is_empty() {
+            rows.last_mut()
+                .unwrap()
+                .spans
+                .push(Span::styled(chunk, span.style));
+        }
+    }
+    rows
+}
+
+/// How many rows `wrap` makes of `line`, without building them.
+pub fn wrapped_rows(line: &Line, width: usize) -> usize {
+    line.width().div_ceil(width.max(1)).max(1)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -277,5 +323,22 @@ mod tests {
             ..pending
         };
         assert!(LogTarget::for_job(&never_started, TAIL_BYTES).is_none());
+    }
+
+    #[test]
+    fn wrap_keeps_styles_across_rows() {
+        let red = Style::new().fg(Color::Red);
+        let line = Line::from(vec![Span::raw("abcd"), Span::styled("efghij", red)]);
+        let rows = wrap(&line, 4);
+        let text: Vec<String> = rows.iter().map(ToString::to_string).collect();
+        assert_eq!(text, ["abcd", "efgh", "ij"]);
+        assert_eq!(rows[1].spans[0].style, red);
+        assert_eq!(rows.len(), wrapped_rows(&line, 4));
+        assert_eq!(
+            wrap(&Line::default(), 4).len(),
+            1,
+            "a blank line still takes a row"
+        );
+        assert_eq!(wrapped_rows(&Line::default(), 4), 1);
     }
 }

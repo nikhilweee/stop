@@ -779,3 +779,24 @@ fn cluster_filters_keep_all_and_persist_across_partitions() {
         "{status}"
     );
 }
+
+#[test]
+fn long_log_lines_wrap_and_scroll_by_row() {
+    let mut app = full_logs_app();
+    let target = app.log_target().unwrap();
+    let long = format!("START {} END", "x".repeat(200));
+    app.apply_logs(&target, Ok(vec![format!("first\n{long}\n"), String::new()]));
+    let text = lines_of(&render_at(&mut app, 80, 30));
+    assert!(text.contains("START") && text.contains("END"), "{text}");
+    assert!(text.contains("first"), "{text}");
+    // Scrolling moves by screen rows: one row back hides the last third of the line.
+    let short = lines_of(&render_at(&mut app, 80, 8));
+    assert!(short.contains("END") && !short.contains("first"), "{short}");
+    app.on_key(KeyCode::Char('k'));
+    let back = lines_of(&render_at(&mut app, 80, 8));
+    assert!(!back.contains("END") && back.contains("xxx"), "{back}");
+    app.on_key(KeyCode::Char('w'));
+    let cut = lines_of(&render_at(&mut app, 120, 30));
+    assert!(cut.contains("[no wrap]") && cut.contains("START"), "{cut}");
+    assert!(!cut.contains("END"), "cut at the edge\n{cut}");
+}

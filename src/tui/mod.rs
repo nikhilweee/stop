@@ -228,6 +228,8 @@ pub struct App {
     full_logs: bool,
     /// Full-screen logs show raw control characters instead of rendering them.
     verbatim: bool,
+    /// Long log lines wrap instead of being cut at the panel's edge.
+    wrap: bool,
     /// The `?` overlay listing every key.
     help: bool,
     options: Option<Options>,
@@ -275,6 +277,7 @@ impl App {
             log_scroll: 0,
             full_logs: false,
             verbatim: false,
+            wrap: true,
             help: false,
             options: None,
             panes: Panes::new(),
@@ -521,6 +524,7 @@ impl App {
                     Focus::Bottom => Focus::Top,
                 };
             }
+            KeyCode::Char('w') => self.wrap = !self.wrap,
             KeyCode::Char('j') | KeyCode::Down => self.move_by(1),
             KeyCode::Char('k') | KeyCode::Up => self.move_by(-1),
             KeyCode::PageDown => self.move_by(self.page()),
@@ -599,6 +603,7 @@ impl App {
             }
             KeyCode::Char('r') => return Some(Action::Refresh),
             KeyCode::Char('v') => self.verbatim = !self.verbatim,
+            KeyCode::Char('w') => self.wrap = !self.wrap,
             KeyCode::Char('j') | KeyCode::Down => self.scroll_logs(1),
             KeyCode::Char('k') | KeyCode::Up => self.scroll_logs(-1),
             KeyCode::PageDown => self.scroll_logs(self.page()),
