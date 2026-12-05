@@ -1373,10 +1373,7 @@ fn listed<'a>(
         Some(done) if show_done => done.as_slice(),
         _ => &[],
     };
-    let mut listed = q.with_done(done);
-    view.filter(jobs::COLUMNS, &mut listed, &q.now(), filter);
-    view.sort(jobs::COLUMNS, &mut listed, &q.now());
-    listed
+    q.listed(done, view, filter)
 }
 
 /// `--since` style: `30m`, `24h`, `7d`.

@@ -64,8 +64,7 @@ fn main() -> Result<()> {
                     secs => source.fetch_done(secs)?,
                 };
                 let (view, _) = View::new(jobs::COLUMNS, &saved.jobs);
-                let mut listed = queue.with_done(&done);
-                view.sort(jobs::COLUMNS, &mut listed, &queue.now());
+                let listed = queue.listed(&done, &view, "");
                 slurm::render_plain(
                     &view.names(jobs::COLUMNS),
                     &view.rows(jobs::COLUMNS, &listed, &queue.now()),

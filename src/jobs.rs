@@ -7,7 +7,7 @@ use crate::{
     slurm::{
         Message, Meta, SlurmNum, check_errors, fmt_minutes, fmt_secs, fmt_time, fmt_wall, now_or,
     },
-    table::{Column, Key, hidden},
+    table::{Column, Key, View, hidden},
 };
 
 /// The jobs table, given the time now. Off by default: Account to Exit.
@@ -312,8 +312,17 @@ impl Squeue {
         Ok(q)
     }
 
-    /// The queue plus finished jobs it no longer lists, by job id until a column sorts them.
-    pub fn with_done<'a>(&'a self, done: &'a [Job]) -> Vec<&'a Job> {
+    /// The jobs table's rows: the queue plus finished jobs it no longer lists, filtered
+    /// and sorted by `view`.
+    pub fn listed<'a>(&'a self, done: &'a [Job], view: &View, filter: &str) -> Vec<&'a Job> {
+        let mut jobs = self.with_done(done);
+        view.filter(COLUMNS, &mut jobs, &self.now(), filter);
+        view.sort(COLUMNS, &mut jobs, &self.now());
+        jobs
+    }
+
+    /// By job id, so equal sort keys keep a stable order.
+    fn with_done<'a>(&'a self, done: &'a [Job]) -> Vec<&'a Job> {
         let mut jobs: Vec<&Job> = self.jobs.iter().collect();
         jobs.extend(
             done.iter()
@@ -425,7 +434,7 @@ impl Squeue {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::table::{Saved, View};
+    use crate::table::Saved;
 
     fn fixture() -> Squeue {
         Squeue::parse(include_str!("../fixtures/squeue.json")).unwrap()
@@ -476,16 +485,16 @@ mod tests {
     fn sorted(column: &str, reverse: bool) -> Vec<u64> {
         let q = fixture();
         let done = done();
-        let mut jobs = q.with_done(&done);
         let saved = Saved {
             sort: column.into(),
             reverse,
             ..Saved::default()
         };
-        View::new(COLUMNS, &saved)
-            .0
-            .sort(COLUMNS, &mut jobs, &q.now());
-        jobs.iter().map(|j| j.job_id).collect()
+        let view = View::new(COLUMNS, &saved).0;
+        q.listed(&done, &view, "")
+            .iter()
+            .map(|j| j.job_id)
+            .collect()
     }
 
     #[test]
