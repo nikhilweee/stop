@@ -6,25 +6,164 @@ use std::collections::BTreeSet;
 use anyhow::{Context, Result};
 use serde::Deserialize;
 
-use crate::slurm::{Message, Meta, Rows, SlurmNum, check_errors, fmt_minutes, gb};
+use crate::{
+    slurm::{Message, Meta, SlurmNum, check_errors, fmt_minutes, gb},
+    table::{Column, Key, View},
+};
 
-pub const PARTITION_COLUMNS: [&str; 11] = [
-    "Partition",
-    "State",
-    "Nodes",
-    "Idle",
-    "Mix",
-    "Alloc",
-    "Unavail",
-    "CPUs",
-    "GPUs",
-    "GPU types",
-    "MaxTime",
+/// The partitions table. Counts and usage are over the partition's nodes.
+pub static PARTITION_COLUMNS: &[Column<PartitionSummary, Cluster>] = &[
+    Column {
+        name: "Partition",
+        shown: true,
+        cell: |p, _| p.name.clone(),
+        key: |p, _| Key::text(&p.name),
+    },
+    Column {
+        name: "State",
+        shown: true,
+        cell: |p, _| p.state.clone(),
+        key: |p, _| Key::text(&p.state),
+    },
+    Column {
+        name: "Nodes",
+        shown: true,
+        cell: |p, _| p.nodes.len().to_string(),
+        key: |p, _| Key::Num(p.nodes.len() as i64),
+    },
+    Column {
+        name: "Idle",
+        shown: true,
+        cell: |p, c| c.count(p, NodeClass::Idle).to_string(),
+        key: |p, c| Key::Num(c.count(p, NodeClass::Idle) as i64),
+    },
+    Column {
+        name: "Mix",
+        shown: true,
+        cell: |p, c| c.count(p, NodeClass::Mixed).to_string(),
+        key: |p, c| Key::Num(c.count(p, NodeClass::Mixed) as i64),
+    },
+    Column {
+        name: "Alloc",
+        shown: true,
+        cell: |p, c| c.count(p, NodeClass::Allocated).to_string(),
+        key: |p, c| Key::Num(c.count(p, NodeClass::Allocated) as i64),
+    },
+    Column {
+        name: "Unavail",
+        shown: true,
+        cell: |p, c| c.count(p, NodeClass::Unavailable).to_string(),
+        key: |p, c| Key::Num(c.count(p, NodeClass::Unavailable) as i64),
+    },
+    Column {
+        name: "CPUs",
+        shown: true,
+        cell: |p, c| fraction(c.usage(p).cpus),
+        key: |p, c| Key::ratio(c.usage(p).cpus),
+    },
+    Column {
+        name: "GPUs",
+        shown: true,
+        cell: |p, c| fraction(c.usage(p).gpus),
+        key: |p, c| Key::ratio(c.usage(p).gpus),
+    },
+    Column {
+        name: "GPU types",
+        shown: true,
+        cell: |p, c| join(&c.usage(p).gpu_types),
+        key: |p, c| Key::text(&join(&c.usage(p).gpu_types)),
+    },
+    Column {
+        name: "MaxTime",
+        shown: true,
+        cell: |p, _| fmt_minutes(p.max_time),
+        key: |p, _| Key::limit(p.max_time),
+    },
 ];
 
-pub const NODE_COLUMNS: [&str; 8] = [
-    "Node", "State", "CPUs", "Load", "Mem(G)", "GPUs", "GPU type", "Reason",
+/// The nodes table. Partitions only appears for the all row; see `node_view`.
+pub static NODE_COLUMNS: &[Column<Node, ()>] = &[
+    Column {
+        name: "Node",
+        shown: true,
+        cell: |n, _| n.name.clone(),
+        key: |n, _| Key::text(&n.name),
+    },
+    Column {
+        name: "State",
+        shown: true,
+        cell: |n, _| n.state.join("+"),
+        key: |n, _| Key::Num(n.class() as i64),
+    },
+    Column {
+        name: "CPUs",
+        shown: true,
+        cell: |n, _| fraction((n.alloc_cpus, n.cpus)),
+        key: |n, _| Key::ratio((n.alloc_cpus, n.cpus)),
+    },
+    Column {
+        name: "Load",
+        shown: true,
+        cell: |n, _| format!("{:.1}", n.cpu_load as f64 / 100.0),
+        key: |n, _| Key::Num(n.cpu_load as i64),
+    },
+    Column {
+        name: "Mem(G)",
+        shown: true,
+        cell: |n, _| format!("{}/{}", gb(n.alloc_memory), gb(n.real_memory)),
+        key: |n, _| Key::ratio((n.alloc_memory, n.real_memory)),
+    },
+    Column {
+        name: "GPUs",
+        shown: true,
+        cell: |n, _| {
+            let (used, total, _) = n.gpus();
+            fraction((used, total))
+        },
+        key: |n, _| {
+            let (used, total, _) = n.gpus();
+            Key::ratio((used, total))
+        },
+    },
+    Column {
+        name: "GPU type",
+        shown: true,
+        cell: |n, _| join(&n.gpus().2),
+        key: |n, _| Key::text(&join(&n.gpus().2)),
+    },
+    Column {
+        name: "Partitions",
+        shown: true,
+        cell: |n, _| n.partitions.join(","),
+        key: |n, _| Key::text(&n.partitions.join(",")),
+    },
+    // Mostly empty, so it sits last and is the column that gives up width.
+    Column {
+        name: "Reason",
+        shown: true,
+        cell: |n, _| n.reason.clone(),
+        key: |n, _| Key::text(&n.reason),
+    },
+    Column {
+        name: "Features",
+        shown: false,
+        cell: |n, _| n.features.join(","),
+        key: |n, _| Key::text(&n.features.join(",")),
+    },
 ];
+
+/// `used/total`, blank when there is nothing to use.
+fn fraction((used, total): (u64, u64)) -> String {
+    if total == 0 {
+        String::new()
+    } else {
+        format!("{used}/{total}")
+    }
+}
+
+fn join(set: &BTreeSet<String>) -> String {
+    set.iter().cloned().collect::<Vec<_>>().join(",")
+}
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
@@ -80,9 +219,10 @@ pub struct Node {
     /// e.g. `gpu:h100:3(IDX:0-2)`.
     pub gres_used: String,
     pub reason: String,
+    pub features: Vec<String>,
 }
 
-/// Which bucket a node counts toward in the partition summary.
+/// Which bucket a node counts toward in the partition summary, from free to unusable.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NodeClass {
     Idle,
@@ -120,24 +260,6 @@ impl Node {
         let (total, types) = parse_gpu_gres(&self.gres);
         let (used, _) = parse_gpu_gres(&self.gres_used);
         (used, total, types)
-    }
-
-    fn row(&self) -> Vec<String> {
-        let (used, total, types) = self.gpus();
-        vec![
-            self.name.clone(),
-            self.state.join("+"),
-            format!("{}/{}", self.alloc_cpus, self.cpus),
-            format!("{:.1}", self.cpu_load as f64 / 100.0),
-            format!("{}/{}", gb(self.alloc_memory), gb(self.real_memory)),
-            if total == 0 {
-                String::new()
-            } else {
-                format!("{used}/{total}")
-            },
-            types.into_iter().collect::<Vec<_>>().join(","),
-            self.reason.clone(),
-        ]
     }
 }
 
@@ -235,9 +357,9 @@ impl Cluster {
     }
 
     /// Allocated vs total CPUs and GPUs over a partition's nodes.
-    pub fn usage(&self, partition: usize) -> Usage {
+    pub fn usage(&self, p: &PartitionSummary) -> Usage {
         let mut u = Usage::default();
-        for n in self.nodes_of(partition) {
+        for n in self.nodes_in(p) {
             u.cpus.0 += n.alloc_cpus;
             u.cpus.1 += n.cpus;
             let (used, total, types) = n.gpus();
@@ -248,82 +370,46 @@ impl Cluster {
         u
     }
 
-    pub fn partition_rows(&self) -> Rows {
-        self.partitions
-            .iter()
-            .enumerate()
-            .map(|(i, p)| {
-                let nodes = self.nodes_of(i);
-                let count = |c| nodes.iter().filter(|n| n.class() == c).count().to_string();
-                let Usage {
-                    cpus: (cpu_used, cpu_total),
-                    gpus: (gpu_used, gpu_total),
-                    gpu_types,
-                } = self.usage(i);
-                vec![
-                    p.name.clone(),
-                    p.state.clone(),
-                    nodes.len().to_string(),
-                    count(NodeClass::Idle),
-                    count(NodeClass::Mixed),
-                    count(NodeClass::Allocated),
-                    count(NodeClass::Unavailable),
-                    format!("{cpu_used}/{cpu_total}"),
-                    if gpu_total == 0 {
-                        String::new()
-                    } else {
-                        format!("{gpu_used}/{gpu_total}")
-                    },
-                    gpu_types.into_iter().collect::<Vec<_>>().join(","),
-                    fmt_minutes(p.max_time),
-                ]
-            })
-            .collect()
+    fn count(&self, p: &PartitionSummary, class: NodeClass) -> usize {
+        self.nodes_in(p).filter(|n| n.class() == class).count()
     }
 
-    /// Nodes of one partition, by name.
-    pub fn nodes_of(&self, partition: usize) -> Vec<&Node> {
-        let mut nodes: Vec<&Node> = self
-            .partitions
-            .get(partition)
-            .map(|p| p.nodes.iter().map(|&i| &self.nodes[i]).collect())
-            .unwrap_or_default();
-        nodes.sort_by(|a, b| a.name.cmp(&b.name));
+    fn nodes_in<'a>(&'a self, p: &'a PartitionSummary) -> impl Iterator<Item = &'a Node> {
+        p.nodes.iter().map(|&i| &self.nodes[i])
+    }
+
+    /// Partitions as listed: all first, the rest sorted by `view`.
+    pub fn sorted_partitions(&self, view: &View) -> Vec<&PartitionSummary> {
+        let (all, mut rest): (Vec<_>, Vec<_>) = self.partitions.iter().partition(|p| p.all);
+        view.sort(PARTITION_COLUMNS, &mut rest, self);
+        all.into_iter().chain(rest).collect()
+    }
+
+    pub fn sorted_nodes<'a>(&'a self, p: &'a PartitionSummary, view: &View) -> Vec<&'a Node> {
+        let mut nodes: Vec<&Node> = self.nodes_in(p).collect();
+        view.sort(NODE_COLUMNS, &mut nodes, &());
         nodes
     }
+}
 
-    fn is_all(&self, partition: usize) -> bool {
-        self.partitions.get(partition).is_some_and(|p| p.all)
-    }
-
-    /// The node table's header: the all row adds which partitions each node is in, before
-    /// Reason, which is mostly empty and so the right column to give up width.
-    pub fn node_columns(&self, partition: usize) -> Vec<&'static str> {
-        let mut columns = NODE_COLUMNS.to_vec();
-        if self.is_all(partition) {
-            columns.insert(columns.len() - 1, "Partitions");
+/// The node view for one partition: a partition's own nodes all share it, so the
+/// Partitions column only shows for the all row.
+pub fn node_view(view: &View, p: &PartitionSummary) -> View {
+    let mut view = view.clone();
+    if !p.all && view.visible().len() > 1 {
+        for (i, shown) in &mut view.order {
+            if NODE_COLUMNS[*i].name == "Partitions" {
+                *shown = false;
+            }
         }
-        columns
     }
-
-    pub fn node_rows(&self, partition: usize) -> Rows {
-        let all = self.is_all(partition);
-        self.nodes_of(partition)
-            .iter()
-            .map(|n| {
-                let mut row = n.row();
-                if all {
-                    row.insert(row.len() - 1, n.partitions.join(","));
-                }
-                row
-            })
-            .collect()
-    }
+    view
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::table::Saved;
 
     fn fixture() -> Cluster {
         Cluster::parse(
@@ -356,12 +442,22 @@ mod tests {
         assert_eq!(node(&["ALLOCATED"]).class(), NodeClass::Allocated);
     }
 
+    fn default_view<T, C>(columns: &[Column<T, C>]) -> View {
+        View::new(columns, &Saved::default()).0
+    }
+
+    fn partition<'a>(c: &'a Cluster, name: &str) -> &'a PartitionSummary {
+        c.partitions.iter().find(|p| p.name == name).unwrap()
+    }
+
     #[test]
     fn summarises_partitions() {
         let c = fixture();
         assert_eq!(c.cluster, "demo");
-        let rows = c.partition_rows();
-        let gpu = rows.iter().find(|r| r[0] == "gpu").unwrap();
+        let view = default_view(PARTITION_COLUMNS);
+        let gpu = view
+            .rows(PARTITION_COLUMNS, &[partition(&c, "gpu")], &c)
+            .remove(0);
         // Node counts by class must add up to the partition's node count.
         let sum: usize = gpu[3..7].iter().map(|s| s.parse::<usize>().unwrap()).sum();
         assert_eq!(sum.to_string(), gpu[2]);
@@ -370,22 +466,62 @@ mod tests {
     }
 
     #[test]
-    fn lists_nodes_of_partition() {
+    fn all_stays_first_whatever_the_sort() {
         let c = fixture();
-        let idx = c
-            .partitions
-            .iter()
-            .position(|p| p.name == "gpu-large")
-            .unwrap();
-        let rows = c.node_rows(idx);
-        assert!(!rows.is_empty());
+        let names = |sort: &str, reverse| {
+            let saved = Saved {
+                sort: sort.into(),
+                reverse,
+                ..Saved::default()
+            };
+            let view = View::new(PARTITION_COLUMNS, &saved).0;
+            c.sorted_partitions(&view)
+                .iter()
+                .map(|p| p.name.as_str())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(names("", false), ["all", "cpu", "gpu", "gpu-large"]);
+        assert_eq!(names("", true), ["all", "gpu-large", "gpu", "cpu"]);
+        assert_eq!(names("Nodes", true)[..2], ["all", "gpu"], "12 nodes");
+    }
+
+    #[test]
+    fn nodes_sort_by_name_state_and_usage() {
+        let c = fixture();
+        let all = partition(&c, "all");
+        let nodes = |sort: &str| {
+            let saved = Saved {
+                sort: sort.into(),
+                ..Saved::default()
+            };
+            c.sorted_nodes(all, &View::new(NODE_COLUMNS, &saved).0)
+        };
+        let names = nodes("");
+        assert!(names.windows(2).all(|w| w[0].name <= w[1].name), "by name");
+        let states = nodes("State");
         assert!(
-            rows.windows(2).all(|w| w[0][0] <= w[1][0]),
-            "sorted by name"
+            states
+                .windows(2)
+                .all(|w| w[0].class() as u8 <= w[1].class() as u8),
+            "idle first, unavailable last"
         );
-        assert!(
-            rows.iter().all(|r| r[5].contains('/')),
-            "every gpu-large node has GPUs"
+        assert_eq!(states[0].class(), NodeClass::Idle);
+        let cpus = nodes("CPUs");
+        let ratio = |n: &Node| n.alloc_cpus as f64 / n.cpus as f64;
+        assert!(cpus.windows(2).all(|w| ratio(w[0]) <= ratio(w[1])));
+    }
+
+    #[test]
+    fn partitions_column_only_for_all() {
+        let c = fixture();
+        let view = default_view(NODE_COLUMNS);
+        let names = |p| node_view(&view, partition(&c, p)).names(NODE_COLUMNS);
+        assert_eq!(
+            names("all")[6..],
+            ["GPU type", "Partitions", "Reason"],
+            "before Reason, which gives up width first"
         );
+        assert!(!names("gpu").contains(&"Partitions"));
+        assert!(!names("all").contains(&"Features"), "off by default");
     }
 }

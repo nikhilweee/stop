@@ -2,6 +2,7 @@
 //! never blocks input.
 
 use std::{
+    path::PathBuf,
     sync::mpsc::{self, Receiver, RecvTimeoutError, Sender},
     thread,
     time::{Duration, Instant},
@@ -25,11 +26,13 @@ use ratatui::{
 };
 
 use crate::{
-    cluster::{Cluster, NodeClass, PARTITION_COLUMNS},
+    cluster::{self, Cluster, NODE_COLUMNS, NodeClass, PARTITION_COLUMNS},
+    config::{self, Config},
     jobs::{self, Job, Squeue},
     logs::{FULL_TAIL_BYTES, LogTarget, Logs, TAIL_BYTES},
     slurm::{Rows, column_widths},
     source::Source,
+    table::View,
 };
 
 const REFRESH: Duration = Duration::from_secs(5);
@@ -61,6 +64,91 @@ impl Tab {
 enum Focus {
     Top,
     Bottom,
+}
+
+/// The three tables whose columns and sort the user can pick.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Which {
+    Jobs,
+    Partitions,
+    Nodes,
+}
+
+impl Which {
+    fn title(self) -> &'static str {
+        match self {
+            Which::Jobs => "Jobs",
+            Which::Partitions => "Partitions",
+            Which::Nodes => "Nodes",
+        }
+    }
+
+    fn names(self) -> Vec<&'static str> {
+        match self {
+            Which::Jobs => jobs::COLUMNS.iter().map(|c| c.name).collect(),
+            Which::Partitions => PARTITION_COLUMNS.iter().map(|c| c.name).collect(),
+            Which::Nodes => NODE_COLUMNS.iter().map(|c| c.name).collect(),
+        }
+    }
+}
+
+/// Each table's picked columns and sort.
+struct Views {
+    jobs: View,
+    partitions: View,
+    nodes: View,
+}
+
+impl Views {
+    /// Also returns a warning naming any column the config has that stop does not.
+    fn new(config: &Config) -> (Self, Option<String>) {
+        let (jobs, mut unknown) = View::new(jobs::COLUMNS, &config.jobs);
+        let (partitions, u) = View::new(PARTITION_COLUMNS, &config.partitions);
+        unknown.extend(u);
+        let (nodes, u) = View::new(NODE_COLUMNS, &config.nodes);
+        unknown.extend(u);
+        let warning = (!unknown.is_empty())
+            .then(|| format!("config: unknown columns {}", unknown.join(", ")));
+        (
+            Self {
+                jobs,
+                partitions,
+                nodes,
+            },
+            warning,
+        )
+    }
+
+    fn get(&self, which: Which) -> &View {
+        match which {
+            Which::Jobs => &self.jobs,
+            Which::Partitions => &self.partitions,
+            Which::Nodes => &self.nodes,
+        }
+    }
+
+    fn get_mut(&mut self, which: Which) -> &mut View {
+        match which {
+            Which::Jobs => &mut self.jobs,
+            Which::Partitions => &mut self.partitions,
+            Which::Nodes => &mut self.nodes,
+        }
+    }
+
+    fn config(&self) -> Config {
+        Config {
+            jobs: self.jobs.save(jobs::COLUMNS),
+            partitions: self.partitions.save(PARTITION_COLUMNS),
+            nodes: self.nodes.save(NODE_COLUMNS),
+        }
+    }
+}
+
+/// The `o` overlay: one table's columns, with a cursor.
+struct Options {
+    which: Which,
+    /// Position in the view's `order`.
+    cursor: usize,
 }
 
 /// Latest result of one background fetch.
@@ -124,12 +212,18 @@ pub struct App {
     verbatim: bool,
     /// The `?` overlay listing every key.
     help: bool,
+    options: Option<Options>,
+    views: Views,
+    /// Where picks are saved; none in tests.
+    config_path: Option<PathBuf>,
+    config_error: Option<String>,
     job_table: TableState,
     partition_table: TableState,
     node_table: TableState,
-    /// Selections follow the job/partition across refreshes, not the row index.
+    /// Selections follow the job/partition/node across refreshes and sorts, not the row index.
     selected_job: Option<u64>,
     selected_partition: Option<String>,
+    selected_node: Option<String>,
     hits: Hits,
 }
 
@@ -140,6 +234,9 @@ struct Hits {
     tabs: Vec<(u16, u16, Tab)>,
     top: Rect,
     bottom: Rect,
+    /// Column ranges of each panel's header row, with the column each one shows.
+    top_header: Vec<(u16, u16, usize)>,
+    bottom_header: Vec<(u16, u16, usize)>,
     /// The scrolling log lines inside Details; empty when none are shown.
     logs: Rect,
 }
@@ -166,13 +263,59 @@ impl App {
             full_logs: false,
             verbatim: false,
             help: false,
+            options: None,
+            views: Views::new(&Config::default()).0,
+            config_path: None,
+            config_error: None,
             job_table: TableState::default(),
             partition_table: TableState::default(),
             node_table: TableState::default(),
             selected_job: None,
             selected_partition: None,
+            selected_node: None,
             hits: Hits::default(),
         }
+    }
+
+    /// Takes columns and sorts from the config file, and saves later picks there.
+    fn use_config(&mut self, path: PathBuf) {
+        let (views, warning) = match config::load(&path) {
+            Ok(config) => Views::new(&config),
+            Err(e) => (Views::new(&Config::default()).0, Some(format!("{e:#}"))),
+        };
+        self.views = views;
+        self.config_error = warning;
+        self.config_path = Some(path);
+    }
+
+    fn save_config(&mut self) {
+        if let Some(path) = &self.config_path {
+            self.config_error = config::save(path, &self.views.config())
+                .err()
+                .map(|e| format!("{e:#}"));
+        }
+    }
+
+    /// The table that sort keys and `o` act on: the jobs table on its tab, else the
+    /// focused cluster panel.
+    fn which(&self) -> Which {
+        match (self.tab, self.focus) {
+            (Tab::Jobs, _) => Which::Jobs,
+            (Tab::Cluster, Focus::Top) => Which::Partitions,
+            (Tab::Cluster, Focus::Bottom) => Which::Nodes,
+        }
+    }
+
+    /// Re-sorts after a pick: the cursor stays on the same job, partition and node.
+    fn resort(&mut self) {
+        self.reselect_job();
+        self.reselect_cluster();
+    }
+
+    fn sort_by(&mut self, which: Which, column: usize) {
+        self.views.get_mut(which).sort_by(column);
+        self.resort();
+        self.save_config();
     }
 
     pub fn apply_jobs(&mut self, result: Result<Squeue>) {
@@ -186,7 +329,7 @@ impl App {
     }
 
     fn listed(&self) -> Vec<&Job> {
-        listed(&self.jobs, &self.done, self.show_done)
+        listed(&self.jobs, &self.done, self.show_done, &self.views.jobs)
     }
 
     fn job_ids(&self) -> Vec<u64> {
@@ -249,22 +392,49 @@ impl App {
 
     pub fn apply_cluster(&mut self, result: Result<Cluster>) {
         self.cluster.apply(result);
-        let Some(c) = &self.cluster.data else { return };
-        let names: Vec<String> = c.partitions.iter().map(|p| p.name.clone()).collect();
+        self.reselect_cluster();
+    }
+
+    fn reselect_cluster(&mut self) {
+        let names = self.partition_names();
         reselect(
             &mut self.partition_table,
             &names,
             self.selected_partition.as_ref(),
         );
         self.selected_partition = self.partition_table.selected().map(|i| names[i].clone());
-        let nodes = self.selected_partition_nodes();
-        clamp(&mut self.node_table, nodes);
+        self.reselect_node();
     }
 
-    fn selected_partition_nodes(&self) -> usize {
-        match (&self.cluster.data, self.partition_table.selected()) {
-            (Some(c), Some(i)) => c.nodes_of(i).len(),
-            _ => 0,
+    fn reselect_node(&mut self) {
+        let nodes = self.node_names();
+        reselect(&mut self.node_table, &nodes, self.selected_node.as_ref());
+        self.selected_node = self.node_table.selected().map(|i| nodes[i].clone());
+    }
+
+    /// Partitions as listed.
+    fn partition_names(&self) -> Vec<String> {
+        self.cluster.data.as_ref().map_or_else(Vec::new, |c| {
+            c.sorted_partitions(&self.views.partitions)
+                .iter()
+                .map(|p| p.name.clone())
+                .collect()
+        })
+    }
+
+    /// Nodes of the selected partition, as listed.
+    fn node_names(&self) -> Vec<String> {
+        let Some(c) = &self.cluster.data else {
+            return Vec::new();
+        };
+        let parts = c.sorted_partitions(&self.views.partitions);
+        match self.partition_table.selected().and_then(|i| parts.get(i)) {
+            Some(p) => c
+                .sorted_nodes(p, &self.views.nodes)
+                .iter()
+                .map(|n| n.name.clone())
+                .collect(),
+            None => Vec::new(),
         }
     }
 
@@ -283,11 +453,33 @@ impl App {
             self.help = true;
             return None;
         }
+        if self.options.is_some() {
+            self.on_options_key(code);
+            return None;
+        }
         if self.full_logs {
             return self.on_full_logs_key(code);
         }
         match code {
             KeyCode::Char('q') => return Some(Action::Quit),
+            KeyCode::Char('o') => {
+                self.options = Some(Options {
+                    which: self.which(),
+                    cursor: 0,
+                });
+            }
+            KeyCode::Char('<' | '>') => {
+                let which = self.which();
+                let delta = if code == KeyCode::Char('<') { -1 } else { 1 };
+                self.views.get_mut(which).shift_sort(delta);
+                self.resort();
+                self.save_config();
+            }
+            KeyCode::Char('i') => {
+                let which = self.which();
+                let sort = self.views.get(which).sort;
+                self.sort_by(which, sort);
+            }
             KeyCode::Char('r') => return Some(Action::Refresh),
             KeyCode::Char('1') => self.switch_tab(Tab::Jobs),
             KeyCode::Char('2') => self.switch_tab(Tab::Cluster),
@@ -317,6 +509,38 @@ impl App {
             _ => {}
         }
         None
+    }
+
+    /// Changes show at once; the file is written when the overlay closes.
+    fn on_options_key(&mut self, code: KeyCode) {
+        let Some(Options { which, cursor }) = self.options else {
+            return;
+        };
+        let view = self.views.get_mut(which);
+        let last = view.order.len() - 1;
+        let cursor = match code {
+            KeyCode::Esc | KeyCode::Char('q' | 'o') => {
+                self.options = None;
+                self.save_config();
+                return;
+            }
+            KeyCode::Char('j') | KeyCode::Down => (cursor + 1).min(last),
+            KeyCode::Char('k') | KeyCode::Up => cursor.saturating_sub(1),
+            KeyCode::Char('J') => view.shift(cursor, 1),
+            KeyCode::Char('K') => view.shift(cursor, -1),
+            KeyCode::Char('x') => {
+                view.toggle(cursor);
+                cursor
+            }
+            KeyCode::Char('s') => {
+                let column = view.order[cursor].0;
+                view.sort_by(column);
+                cursor
+            }
+            _ => cursor,
+        };
+        self.options = Some(Options { which, cursor });
+        self.resort();
     }
 
     fn on_full_logs_key(&mut self, code: KeyCode) -> Option<Action> {
@@ -361,7 +585,7 @@ impl App {
     /// Clicks pick a tab, focus a panel and select the row under the pointer; the wheel
     /// moves whichever panel it is over.
     pub fn on_mouse(&mut self, event: MouseEvent) {
-        if self.help {
+        if self.help || self.options.is_some() {
             return;
         }
         if self.full_logs {
@@ -394,7 +618,19 @@ impl App {
         match event.kind {
             MouseEventKind::Down(MouseButton::Left) => {
                 self.focus = focus;
-                if !logs && event.row >= area.y + TABLE_CHROME {
+                let header = match focus {
+                    Focus::Top => &self.hits.top_header,
+                    Focus::Bottom => &self.hits.bottom_header,
+                };
+                // The header sits right under the panel's title rule.
+                if !logs && event.row == area.y + 1 {
+                    if let Some(&(.., column)) = header
+                        .iter()
+                        .find(|&&(x0, x1, _)| (x0..x1).contains(&event.column))
+                    {
+                        self.sort_by(self.which(), column);
+                    }
+                } else if !logs && event.row >= area.y + TABLE_CHROME {
                     let row = (event.row - area.y - TABLE_CHROME) as usize;
                     self.select_row(row);
                 }
@@ -415,11 +651,8 @@ impl App {
     fn select_row(&mut self, row: usize) {
         let (state, len) = match (self.tab, self.focus) {
             (Tab::Jobs, Focus::Top) => (&self.job_table, self.job_ids().len()),
-            (Tab::Cluster, Focus::Top) => (
-                &self.partition_table,
-                self.cluster.data.as_ref().map_or(0, |c| c.partitions.len()),
-            ),
-            (Tab::Cluster, Focus::Bottom) => (&self.node_table, self.selected_partition_nodes()),
+            (Tab::Cluster, Focus::Top) => (&self.partition_table, self.partition_names().len()),
+            (Tab::Cluster, Focus::Bottom) => (&self.node_table, self.node_names().len()),
             (Tab::Jobs, Focus::Bottom) => return,
         };
         let index = state.offset() + row;
@@ -449,22 +682,21 @@ impl App {
             }
             (Tab::Jobs, Focus::Bottom) => self.scroll_logs(delta),
             (Tab::Cluster, Focus::Top) => {
-                let Some(c) = &self.cluster.data else { return };
+                let names = self.partition_names();
                 let before = self.partition_table.selected();
-                step(&mut self.partition_table, c.partitions.len(), delta);
-                self.selected_partition = self
-                    .partition_table
-                    .selected()
-                    .map(|i| c.partitions[i].name.clone());
+                step(&mut self.partition_table, names.len(), delta);
+                self.selected_partition = self.partition_table.selected().map(|i| names[i].clone());
                 if self.partition_table.selected() != before {
-                    let nodes = self.selected_partition_nodes();
+                    // A new partition's nodes start at the top.
                     self.node_table = TableState::default();
-                    clamp(&mut self.node_table, nodes);
+                    self.selected_node = None;
+                    self.reselect_node();
                 }
             }
             (Tab::Cluster, Focus::Bottom) => {
-                let nodes = self.selected_partition_nodes();
-                step(&mut self.node_table, nodes, delta);
+                let nodes = self.node_names();
+                step(&mut self.node_table, nodes.len(), delta);
+                self.selected_node = self.node_table.selected().map(|i| nodes[i].clone());
             }
         }
     }
@@ -492,7 +724,8 @@ impl App {
                 .or(self.done.error.as_ref().filter(|_| self.show_done))
                 .or(self.log_error.as_ref()),
             Tab::Cluster => self.cluster.error.as_ref(),
-        };
+        }
+        .or(self.config_error.as_ref());
         let hints = match (self.tab, self.focus) {
             _ if self.full_logs => {
                 if self.verbatim {
@@ -502,18 +735,21 @@ impl App {
                 }
             }
             (Tab::Jobs, Focus::Bottom) => {
-                " ←/→ tabs  tab panel  j/k scroll  G follow  enter full screen  ? help  q quit"
+                " ←/→ tabs  tab panel  G follow  enter full screen  o options  ? help  q quit"
             }
             (Tab::Jobs, Focus::Top) => {
-                " ←/→ tabs  tab panel  j/k move  enter logs  c finished  ? help  q quit"
+                " ←/→ tabs  tab panel  enter logs  c finished  o options  ? help  q quit"
             }
-            _ => " ←/→ tabs  tab panel  j/k move  r refresh  ? help  q quit",
+            _ => " ←/→ tabs  tab panel  r refresh  o options  ? help  q quit",
         };
         let status_line = match error {
             Some(e) => Line::from(format!(" error: {e}")).fg(Color::Red),
             None => Line::from(hints).dim(),
         };
         frame.render_widget(status_line, status);
+        if let Some(options) = &self.options {
+            draw_options(frame, options, self.views.get(options.which));
+        }
         if self.help {
             draw_help(frame);
         }
@@ -561,16 +797,16 @@ impl App {
             tabs: std::mem::take(&mut self.hits.tabs),
             top,
             bottom,
-            logs: Rect::default(),
+            ..Hits::default()
         };
 
         // Field borrows, so the table state below can still be borrowed mutably.
-        let jobs = listed(&self.jobs, &self.done, self.show_done);
-        let (rows, (r, pd)) = self
-            .jobs
-            .data
-            .as_ref()
-            .map_or_else(|| (Vec::new(), (0, 0)), |q| (q.rows(&jobs), q.counts()));
+        let view = &self.views.jobs;
+        let jobs = listed(&self.jobs, &self.done, self.show_done, view);
+        let (rows, (r, pd)) = self.jobs.data.as_ref().map_or_else(
+            || (Vec::new(), (0, 0)),
+            |q| (view.rows(jobs::COLUMNS, &jobs, &q.now()), q.counts()),
+        );
         let done = if !self.show_done {
             "· done hidden".to_string()
         } else {
@@ -581,18 +817,19 @@ impl App {
             format!("Jobs  {r} running · {pd} pending {done}"),
             focused_top,
         );
-        let table = data_table(
-            &jobs::COLUMNS,
+        let (table, header) = data_table(
+            view.header(jobs::COLUMNS),
+            &view.names(jobs::COLUMNS),
             rows,
-            1,
-            top.width,
+            "Name",
+            top,
             focused_top,
             &[],
-            |_, row, c| {
-                if c != 3 {
+            |r, column| {
+                if column != "State" {
                     return Look::default();
                 }
-                match row[3].as_str() {
+                match jobs[r].state() {
                     "RUNNING" => Look::fg(Color::Green),
                     "PENDING" => Look::fg(Color::Yellow),
                     "COMPLETED" => Look::fg(Color::Gray),
@@ -603,9 +840,9 @@ impl App {
                     _ => Look::fg(Color::Gray),
                 }
             },
-        )
-        .block(block);
-        frame.render_stateful_widget(table, top, &mut self.job_table);
+        );
+        self.hits.top_header = with_columns(header, view.visible());
+        frame.render_stateful_widget(table.block(block), top, &mut self.job_table);
 
         let block = panel("Details".into(), !focused_top);
         let details_area = block.inner(bottom);
@@ -736,91 +973,117 @@ impl App {
             tabs: std::mem::take(&mut self.hits.tabs),
             top,
             bottom,
-            logs: Rect::default(),
+            ..Hits::default()
         };
 
-        let rows = self
-            .cluster
-            .data
-            .as_ref()
-            .map_or_else(Vec::new, Cluster::partition_rows);
+        let Some(c) = &self.cluster.data else {
+            let (table, _) = data_table(
+                Vec::new(),
+                &[],
+                Vec::new(),
+                "",
+                top,
+                focused_top,
+                &[],
+                |_, _| Look::default(),
+            );
+            frame.render_widget(table.block(panel("Partitions".into(), focused_top)), top);
+            frame.render_widget(panel("Nodes".into(), !focused_top), bottom);
+            return;
+        };
+        let view = &self.views.partitions;
+        let parts = c.sorted_partitions(view);
+        let rows = view.rows(PARTITION_COLUMNS, &parts, c);
         // The all row is not a partition.
-        let count = rows.len().saturating_sub(1);
-        let block = panel(format!("Partitions ({count})"), focused_top);
-        let table = data_table(
-            &PARTITION_COLUMNS,
-            rows,
-            9,
-            top.width,
+        let block = panel(
+            format!("Partitions ({})", parts.len().saturating_sub(1)),
             focused_top,
-            &[7, 8],
-            |r, row, c| match (c, &self.cluster.data) {
-                (0, Some(cluster)) if cluster.partitions[r].all => Look {
-                    style: Style::new().dim(),
-                    usage: None,
-                },
-                (1, _) if row[1].is_empty() => Look::default(),
-                (1, _) => Look::fg(if row[1] == "UP" {
-                    Color::Green
-                } else {
-                    Color::Red
-                }),
-                (7, Some(cluster)) => Look::usage(cluster.usage(r).cpus),
-                (8, Some(cluster)) => Look::usage(cluster.usage(r).gpus),
-                _ => Look::default(),
-            },
-        )
-        .block(block);
-        frame.render_stateful_widget(table, top, &mut self.partition_table);
-
-        let selected = self
-            .cluster
-            .data
-            .as_ref()
-            .zip(self.partition_table.selected());
-        let (title, columns, rows, nodes) = match selected {
-            Some((c, i)) => {
-                let nodes = c.nodes_of(i);
-                let title = match &c.partitions[i] {
-                    p if p.all => format!("All nodes ({})", nodes.len()),
-                    p => format!("Nodes in {} ({})", p.name, nodes.len()),
-                };
-                (title, c.node_columns(i), c.node_rows(i), nodes)
-            }
-            None => ("Nodes".into(), Vec::new(), Vec::new(), Vec::new()),
-        };
-        // Usage is shown by the bars, so only the State cell carries the state color.
-        // Reason is last and absorbs the spare width, or gives it up first.
-        let reason = columns.len().saturating_sub(1);
-        let table = data_table(
-            &columns,
+        );
+        let (table, header) = data_table(
+            view.header(PARTITION_COLUMNS),
+            &view.names(PARTITION_COLUMNS),
             rows,
-            reason,
-            bottom.width,
+            "GPU types",
+            top,
+            focused_top,
+            &["CPUs", "GPUs"],
+            |r, column| {
+                let p = parts[r];
+                match column {
+                    "Partition" if p.all => Look {
+                        style: Style::new().dim(),
+                        usage: None,
+                    },
+                    "State" if p.state.is_empty() => Look::default(),
+                    "State" => Look::fg(if p.state == "UP" {
+                        Color::Green
+                    } else {
+                        Color::Red
+                    }),
+                    "CPUs" => Look::usage(c.usage(p).cpus),
+                    "GPUs" => Look::usage(c.usage(p).gpus),
+                    _ => Look::default(),
+                }
+            },
+        );
+        self.hits.top_header = with_columns(header, view.visible());
+        frame.render_stateful_widget(table.block(block), top, &mut self.partition_table);
+
+        let Some(&p) = self.partition_table.selected().and_then(|i| parts.get(i)) else {
+            frame.render_widget(panel("Nodes".into(), !focused_top), bottom);
+            return;
+        };
+        let nodes = c.sorted_nodes(p, &self.views.nodes);
+        let title = if p.all {
+            format!("All nodes ({})", nodes.len())
+        } else {
+            format!("Nodes in {} ({})", p.name, nodes.len())
+        };
+        let view = cluster::node_view(&self.views.nodes, p);
+        // Usage is shown by the bars, so only the State cell carries the state color.
+        let (table, header) = data_table(
+            view.header(NODE_COLUMNS),
+            &view.names(NODE_COLUMNS),
+            view.rows(NODE_COLUMNS, &nodes, &()),
+            "Reason",
+            bottom,
             !focused_top,
-            &[2, 4, 5],
-            |r, _, c| {
+            &["CPUs", "Mem(G)", "GPUs"],
+            |r, column| {
                 let node = nodes[r];
-                match c {
-                    1 => Look::fg(match node.class() {
+                match column {
+                    "State" => Look::fg(match node.class() {
                         NodeClass::Idle => Color::Green,
                         NodeClass::Mixed => Color::Yellow,
                         NodeClass::Allocated => Color::Red,
                         NodeClass::Unavailable => Color::DarkGray,
                     }),
-                    2 => Look::usage((node.alloc_cpus, node.cpus)),
-                    4 => Look::usage((node.alloc_memory, node.real_memory)),
-                    5 => {
+                    "CPUs" => Look::usage((node.alloc_cpus, node.cpus)),
+                    "Mem(G)" => Look::usage((node.alloc_memory, node.real_memory)),
+                    "GPUs" => {
                         let (used, total, _) = node.gpus();
                         Look::usage((used, total))
                     }
                     _ => Look::default(),
                 }
             },
-        )
-        .block(panel(title, !focused_top));
-        frame.render_stateful_widget(table, bottom, &mut self.node_table);
+        );
+        self.hits.bottom_header = with_columns(header, view.visible());
+        frame.render_stateful_widget(
+            table.block(panel(title, !focused_top)),
+            bottom,
+            &mut self.node_table,
+        );
     }
+}
+
+/// Pairs each header range with the column it shows.
+fn with_columns(ranges: Vec<(u16, u16)>, visible: Vec<usize>) -> Vec<(u16, u16, usize)> {
+    ranges
+        .into_iter()
+        .zip(visible)
+        .map(|((x0, x1), c)| (x0, x1, c))
+        .collect()
 }
 
 /// Every key by where it works, for the `?` overlay. `G` stays upper case: it is shift+g.
@@ -829,7 +1092,7 @@ const HELP: &[(&str, &[(&str, &str)])] = &[
         "Global",
         &[
             ("←/→ or h/l", "switch tabs"),
-            ("1/2", "jump to the jobs or cluster tab"),
+            ("1/2", "jump to jobs or cluster"),
             ("tab", "switch panels"),
             ("r", "refresh now"),
             ("?", "show or hide this help"),
@@ -842,7 +1105,10 @@ const HELP: &[(&str, &[(&str, &str)])] = &[
             ("j/k or ↓/↑", "move the cursor"),
             ("pgup/pgdn", "move a page"),
             ("c", "show or hide finished jobs"),
-            ("enter", "open the job's logs full screen"),
+            ("enter", "open full-screen logs"),
+            ("< >", "sort by previous/next column"),
+            ("i", "reverse the sort"),
+            ("o", "pick columns and sort"),
         ],
     ),
     (
@@ -857,7 +1123,7 @@ const HELP: &[(&str, &[(&str, &str)])] = &[
     (
         "Full-screen logs",
         &[
-            ("v", "switch between rendered and verbatim"),
+            ("v", "rendered or verbatim"),
             ("esc or q", "go back"),
             ("j/k pgup/pgdn g G", "scroll as in details"),
         ],
@@ -866,36 +1132,111 @@ const HELP: &[(&str, &[(&str, &str)])] = &[
         "Mouse",
         &[
             ("click", "pick a tab, panel or row"),
-            ("wheel", "scroll the panel under the pointer"),
+            ("click a header", "sort by it, again to reverse"),
+            ("wheel", "scroll the panel under it"),
             ("fn/option/shift+drag", "select text, by terminal"),
         ],
     ),
 ];
 
-/// Centered list of every key over whatever view is open.
+/// Centered list of every key over whatever view is open. Groups go side by side when
+/// one column would not fit the terminal's height.
 fn draw_help(frame: &mut Frame) {
     let key_width = HELP
         .iter()
         .flat_map(|(_, keys)| keys.iter().map(|(k, _)| k.chars().count()))
         .max()
         .unwrap_or(0);
-    let mut lines = vec![
-        Line::from(" Keyboard shortcuts  (esc, q or ? to close)")
-            .bold()
-            .reversed(),
-    ];
-    for (group, keys) in HELP {
-        lines.push(Line::from(""));
-        lines.push(Line::from(format!(" {group}")).bold().fg(Color::Cyan));
-        for (key, action) in *keys {
-            lines.push(Line::from(vec![
-                Span::from(format!("   {key:<key_width$}  ")).bold(),
-                Span::from(*action),
-            ]));
+    let groups: Vec<Vec<Line>> = HELP
+        .iter()
+        .map(|(group, keys)| {
+            let mut lines = vec![
+                Line::from(""),
+                Line::from(format!(" {group}")).bold().fg(Color::Cyan),
+            ];
+            lines.extend(keys.iter().map(|(key, action)| {
+                Line::from(vec![
+                    Span::from(format!("   {key:<key_width$}  ")).bold(),
+                    Span::from(*action),
+                ])
+            }));
+            lines
+        })
+        .collect();
+    let total: usize = groups.iter().map(Vec::len).sum();
+    // Title and border take three rows.
+    let columns = if total + 3 <= frame.area().height as usize {
+        1
+    } else {
+        2
+    };
+    let per_column = total.div_ceil(columns);
+    let mut stacks: Vec<Vec<Line>> = vec![Vec::new()];
+    for group in groups {
+        let room = stacks.len() < columns;
+        let last = stacks.last_mut().unwrap();
+        if room && !last.is_empty() && last.len() + group.len() > per_column {
+            stacks.push(group);
+        } else {
+            last.extend(group);
         }
     }
+    let widths: Vec<usize> = stacks
+        .iter()
+        .map(|s| s.iter().map(Line::width).max().unwrap_or(0) + 2)
+        .collect();
+    let rows = stacks.iter().map(Vec::len).max().unwrap_or(0);
+    let mut lines = vec![Line::from(" Keyboard shortcuts  (esc, q or ? to close)")];
+    for r in 0..rows {
+        let mut spans = Vec::new();
+        for (stack, &w) in stacks.iter().zip(&widths) {
+            let line = stack.get(r).cloned().unwrap_or_default();
+            let pad = w.saturating_sub(line.width());
+            let style = line.style;
+            spans.extend(line.spans.into_iter().map(|s| s.patch_style(style)));
+            spans.push(Span::from(" ".repeat(pad)));
+        }
+        lines.push(Line::from(spans));
+    }
+    modal(frame, lines);
+}
+
+/// The `o` overlay: every column of one table, shown ones ticked, the sort one arrowed.
+fn draw_options(frame: &mut Frame, options: &Options, view: &View) {
+    let names = options.which.names();
+    let mut lines = vec![
+        Line::from(format!(
+            " {} columns  (esc to close)",
+            options.which.title()
+        )),
+        Line::from(""),
+    ];
+    for (pos, &(column, shown)) in view.order.iter().enumerate() {
+        let tick = if shown { "x" } else { " " };
+        let arrow = if column == view.sort {
+            view.arrow()
+        } else {
+            ""
+        };
+        let line = Line::from(format!(" [{tick}] {} {arrow} ", names[column]));
+        lines.push(if pos == options.cursor {
+            line.bg(Color::DarkGray).bold()
+        } else if shown {
+            line
+        } else {
+            line.dim()
+        });
+    }
+    lines.push(Line::from(""));
+    for hint in [" x show or hide  J/K reorder", " s sort, again to reverse"] {
+        lines.push(Line::from(hint).dim());
+    }
+    modal(frame, lines);
+}
+
+/// A bordered box in the middle of the screen; the first line is its title bar.
+fn modal(frame: &mut Frame, mut lines: Vec<Line<'static>>) {
     let inner_width = lines.iter().map(Line::width).max().unwrap_or(0) as u16 + 2;
-    // A border so the box stands apart from the view under it.
     let (width, height) = (inner_width + 2, lines.len() as u16 + 2);
     let area = frame.area();
     let rect = Rect {
@@ -917,8 +1258,13 @@ fn draw_help(frame: &mut Frame) {
     frame.render_widget(Paragraph::new(lines).block(block), rect);
 }
 
-/// The queue, then finished jobs when shown: the rows of the Jobs table.
-fn listed<'a>(jobs: &'a Feed<Squeue>, done: &'a Feed<Vec<Job>>, show_done: bool) -> Vec<&'a Job> {
+/// The queue and, when shown, finished jobs, sorted: the rows of the Jobs table.
+fn listed<'a>(
+    jobs: &'a Feed<Squeue>,
+    done: &'a Feed<Vec<Job>>,
+    show_done: bool,
+    view: &View,
+) -> Vec<&'a Job> {
     let Some(q) = &jobs.data else {
         return Vec::new();
     };
@@ -926,7 +1272,9 @@ fn listed<'a>(jobs: &'a Feed<Squeue>, done: &'a Feed<Vec<Job>>, show_done: bool)
         Some(done) if show_done => done.as_slice(),
         _ => &[],
     };
-    q.with_done(done)
+    let mut listed = q.with_done(done);
+    view.sort(jobs::COLUMNS, &mut listed, &q.now());
+    listed
 }
 
 /// `--since` style: `30m`, `24h`, `7d`.
@@ -1003,23 +1351,32 @@ fn usage_bar(used: u64, total: u64) -> Vec<Span<'static>> {
     ]
 }
 
-/// Content-sized columns with an inverted header; `stretch` absorbs spare width.
-/// Columns in `bar_cols` get room for a usage bar after their text.
+/// Content-sized columns with an inverted header; the `stretch` column absorbs spare
+/// width, or the last one when it is hidden. Columns in `bars` get room for a usage bar
+/// after their text. Also returns where each header cell is on screen, for clicks.
+#[allow(clippy::too_many_arguments)]
 fn data_table(
-    header: &[&'static str],
+    header: Vec<String>,
+    names: &[&str],
     rows: Rows,
-    stretch: usize,
-    width: u16,
+    stretch: &str,
+    area: Rect,
     focused: bool,
-    bar_cols: &[usize],
-    mut look: impl FnMut(usize, &[String], usize) -> Look,
-) -> Table<'static> {
-    let text_widths = column_widths(header, &rows);
+    bars: &[&str],
+    mut look: impl FnMut(usize, &str) -> Look,
+) -> (Table<'static>, Vec<(u16, u16)>) {
+    let labels: Vec<&str> = header.iter().map(String::as_str).collect();
+    let text_widths = column_widths(&labels, &rows);
+    let stretch = names
+        .iter()
+        .position(|n| *n == stretch)
+        .unwrap_or(names.len().saturating_sub(1));
     let widths: Vec<Constraint> = text_widths
         .iter()
+        .zip(names)
         .enumerate()
-        .map(|(i, &w)| {
-            let w = if bar_cols.contains(&i) {
+        .map(|(i, (&w, name))| {
+            let w = if bars.contains(name) {
                 w + 1 + BAR_WIDTH
             } else {
                 w
@@ -1034,7 +1391,7 @@ fn data_table(
         .collect();
     // Lay the columns out the way the table will, so a cut cell can end in "…" instead
     // of a hard clip. The two columns on the left hold the "> " cursor.
-    let room = Rect::new(0, 0, width.saturating_sub(2), 1);
+    let room = Rect::new(area.x + 2, area.y, area.width.saturating_sub(2), 1);
     let fitted = Layout::horizontal(widths.clone()).spacing(1).split(room);
     let rows: Vec<Row> = rows
         .iter()
@@ -1042,9 +1399,10 @@ fn data_table(
         .map(|(r, row)| {
             let cells: Vec<Line> = row
                 .iter()
+                .zip(names)
                 .enumerate()
-                .map(|(c, text)| {
-                    let Look { style, usage } = look(r, row, c);
+                .map(|(c, (text, name))| {
+                    let Look { style, usage } = look(r, name);
                     match usage.filter(|&(_, total)| total > 0) {
                         Some((used, total)) => {
                             let w = text_widths[c];
@@ -1067,10 +1425,12 @@ fn data_table(
     } else {
         Style::new().bold()
     };
-    Table::new(rows, widths)
-        .header(Row::new(header.to_vec()).style(Style::new().bold().reversed()))
+    let ranges = fitted.iter().map(|r| (r.x, r.x + r.width)).collect();
+    let table = Table::new(rows, widths)
+        .header(Row::new(header).style(Style::new().bold().reversed()))
         .row_highlight_style(highlight)
-        .highlight_symbol("> ")
+        .highlight_symbol("> ");
+    (table, ranges)
 }
 
 /// Fits a label plus `Dec 04 07:29 (ran 12:34:56, 12:34:56 left)` and a gap. Multi-day
@@ -1156,7 +1516,13 @@ impl<T: Send + 'static> Refresher<T> {
     }
 }
 
-pub fn run(source: Source, tab: Tab, since: u64, mouse: bool) -> Result<()> {
+pub fn run(
+    source: Source,
+    tab: Tab,
+    since: u64,
+    mouse: bool,
+    config: Option<PathBuf>,
+) -> Result<()> {
     // ratatui::init installs a panic hook that restores the terminal.
     let mut terminal = ratatui::init();
     if mouse {
@@ -1168,7 +1534,11 @@ pub fn run(source: Source, tab: Tab, since: u64, mouse: bool) -> Result<()> {
             restore(info);
         }));
     }
-    let result = event_loop(&mut terminal, source, tab, since);
+    let mut app = App::new(source.label(), tab, since);
+    if let Some(path) = config {
+        app.use_config(path);
+    }
+    let result = event_loop(&mut terminal, source, app);
     if mouse {
         let _ = execute!(std::io::stdout(), DisableMouseCapture);
     }
@@ -1208,8 +1578,7 @@ impl Tailer {
     }
 }
 
-fn event_loop(terminal: &mut DefaultTerminal, source: Source, tab: Tab, since: u64) -> Result<()> {
-    let mut app = App::new(source.label(), tab, since);
+fn event_loop(terminal: &mut DefaultTerminal, source: Source, mut app: App) -> Result<()> {
     let jobs = {
         let source = source.clone();
         Refresher::spawn(REFRESH, move || source.fetch_jobs())
@@ -1305,6 +1674,15 @@ mod tests {
         app.apply_done(fixtures().fetch_done(DEFAULT_SINCE));
         app.apply_cluster(fixtures().fetch_cluster());
         app
+    }
+
+    /// Moves the jobs cursor onto `id`.
+    fn select(app: &mut App, id: u64) {
+        let ids = app.job_ids();
+        let at = ids.iter().position(|&i| i == id).unwrap() as isize;
+        let cur = app.job_table.selected().unwrap_or(0) as isize;
+        app.move_by(at - cur);
+        assert_eq!(app.selected_job, Some(id));
     }
 
     fn render(app: &mut App) -> Buffer {
@@ -1614,10 +1992,7 @@ mod tests {
     #[test]
     fn hidden_finished_job_moves_the_cursor_back_into_the_queue() {
         let mut app = app(Tab::Jobs);
-        for _ in 0..8 {
-            app.on_key(KeyCode::Char('j'));
-        }
-        assert_eq!(app.selected_job, Some(4123370));
+        select(&mut app, 4123420);
         app.on_key(KeyCode::Char('c'));
         assert_eq!(app.selected_job, Some(4123502), "last queued job");
     }
@@ -1625,10 +2000,7 @@ mod tests {
     #[test]
     fn finished_jobs_show_exit_and_logs() {
         let mut app = app(Tab::Jobs);
-        for _ in 0..5 {
-            app.on_key(KeyCode::Char('j'));
-        }
-        assert_eq!(app.selected_job, Some(4123390));
+        select(&mut app, 4123390);
         let target = app.log_target().expect("finished job has logs");
         app.apply_logs(&target, fixtures().tail(&target));
         let text = text(&render(&mut app));
@@ -1639,10 +2011,7 @@ mod tests {
     #[test]
     fn jobs_cancelled_while_queued_have_no_logs() {
         let mut app = app(Tab::Jobs);
-        for _ in 0..4 {
-            app.on_key(KeyCode::Char('j'));
-        }
-        assert_eq!(app.selected_job, Some(4123420));
+        select(&mut app, 4123420);
         assert!(app.log_target().is_none());
         assert!(text(&render(&mut app)).contains("Never started"));
     }
@@ -1671,6 +2040,7 @@ mod tests {
         let mut app = app(Tab::Jobs);
         // Short enough that the 9 jobs span more than one page.
         render_rows(&mut app, 20);
+        select(&mut app, 4123370);
         let page = app.page() as usize;
         assert!(page > 1 && page < 9, "page {page}");
         app.on_key(KeyCode::PageDown);
@@ -1921,5 +2291,121 @@ mod tests {
             text.contains("error: reading missing-dir/partitions.json"),
             "{text}"
         );
+    }
+
+    /// The header row of the panel titled `title`, and its screen row.
+    fn header_of(app: &mut App, title: &str) -> (u16, String) {
+        let text = text(&render(app));
+        let y = text.lines().position(|l| l.contains(title)).unwrap() + 1;
+        (y as u16, text.lines().nth(y).unwrap().to_string())
+    }
+
+    #[test]
+    fn clicking_a_header_sorts_and_clicking_again_reverses() {
+        let mut app = app(Tab::Jobs);
+        let (y, header) = header_of(&mut app, "Jobs  2 running");
+        assert!(header.contains("JobID ↑"), "{header}");
+        let x = header.find("State").unwrap() as u16;
+        app.on_mouse(click(x, y));
+        let (_, header) = header_of(&mut app, "Jobs  2 running");
+        assert!(
+            header.contains("State ↑") && !header.contains('↓'),
+            "{header}"
+        );
+        assert_eq!(app.selected_job, Some(4123456), "cursor stays on its job");
+        assert_eq!(app.listed()[0].job_id, 4123456, "running first");
+        app.on_mouse(click(x, y));
+        assert!(header_of(&mut app, "Jobs  2 running").1.contains("State ↓"));
+        assert!(app.listed()[0].is_done(), "end states first");
+    }
+
+    #[test]
+    fn angle_brackets_move_the_sort_and_i_reverses_it() {
+        let mut app = app(Tab::Cluster);
+        app.on_key(KeyCode::Char('>'));
+        assert_eq!(app.views.partitions.sort, 1);
+        app.on_key(KeyCode::Char('<'));
+        app.on_key(KeyCode::Char('<'));
+        assert_eq!(
+            app.views.partitions.sort,
+            PARTITION_COLUMNS.len() - 1,
+            "wraps"
+        );
+        app.on_key(KeyCode::Tab);
+        app.on_key(KeyCode::Char('i'));
+        assert!(app.views.nodes.reverse && !app.views.partitions.reverse);
+        assert_eq!(app.node_names()[0], "node020");
+        assert_eq!(
+            app.selected_node.as_deref(),
+            Some("node001"),
+            "cursor follows"
+        );
+        assert!(header_of(&mut app, "All nodes").1.contains("Node ↓"));
+    }
+
+    #[test]
+    fn options_toggle_reorder_and_save_columns() {
+        let dir = std::env::temp_dir().join(format!("stop-tui-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("config.toml");
+        let mut app = app(Tab::Jobs);
+        app.use_config(path.clone());
+        app.on_key(KeyCode::Char('o'));
+        let text = text(&render(&mut app));
+        assert!(text.contains("Jobs columns"), "{text}");
+        assert!(text.contains("[x] JobID ↑"), "{text}");
+        assert!(text.contains("[ ] Account"), "{text}");
+        app.on_key(KeyCode::Char('j')); // Name
+        app.on_key(KeyCode::Char('x'));
+        app.on_key(KeyCode::Char('J'));
+        app.on_key(KeyCode::Enter); // does nothing here
+        app.on_key(KeyCode::Char('s'));
+        assert_eq!(app.selected_job, Some(4123456), "keys go to the overlay");
+        let header = header_of(&mut app, "Jobs  2 running").1;
+        assert!(!header.contains("Name"), "{header}");
+        app.on_key(KeyCode::Esc);
+        assert!(app.options.is_none());
+        let saved = config::load(&path).unwrap().jobs;
+        assert_eq!(saved.columns[..2], ["JobID", "Partition"]);
+        assert!(!saved.columns.contains(&"Name".to_string()));
+        assert_eq!((saved.sort.as_str(), saved.reverse), ("Name", false));
+        let mut again = super::tests::app(Tab::Jobs);
+        again.use_config(path);
+        let (old, new) = (&app.views.jobs, &again.views.jobs);
+        assert_eq!(
+            (new.visible(), new.sort, new.reverse),
+            (old.visible(), old.sort, old.reverse),
+            "picks survive a restart"
+        );
+    }
+
+    #[test]
+    fn broken_config_warns_and_uses_defaults() {
+        let dir = std::env::temp_dir().join(format!("stop-broken-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        std::fs::write(&path, "[jobs]\ncolumns = [\"JobID\", \"Bogus\"]\n").unwrap();
+        let mut app = app(Tab::Jobs);
+        app.use_config(path.clone());
+        let status = text(&render(&mut app)).lines().last().unwrap().to_string();
+        assert!(status.contains("unknown columns Bogus"), "{status}");
+        assert_eq!(app.views.jobs.visible(), [0]);
+        std::fs::write(&path, "[jobs").unwrap();
+        app.use_config(path);
+        assert_eq!(app.views.jobs.visible().len(), 9, "defaults");
+        assert!(app.config_error.is_some());
+    }
+
+    #[test]
+    fn help_fits_a_small_terminal() {
+        let mut app = app(Tab::Jobs);
+        app.on_key(KeyCode::Char('?'));
+        let mut terminal = Terminal::new(TestBackend::new(140, 24)).unwrap();
+        terminal.draw(|f| app.draw(f)).unwrap();
+        let text = text(terminal.backend().buffer());
+        for group in ["Global", "Tables", "Mouse", "Full-screen logs"] {
+            assert!(text.contains(group), "{group}\n{text}");
+        }
+        assert!(text.contains("pick columns and sort"), "{text}");
     }
 }

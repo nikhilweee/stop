@@ -181,18 +181,15 @@ impl From<Record> for Job {
     }
 }
 
-/// Finished jobs, newest end first. sacct also lists queued jobs; squeue owns those.
+/// Finished jobs. sacct also lists queued jobs; squeue owns those.
 pub fn parse(json: &str) -> Result<Vec<Job>> {
     let s: Sacct = serde_json::from_str(json).context("parsing sacct --json output")?;
     check_errors("sacct", &s.errors)?;
-    let mut jobs: Vec<Job> = s
-        .jobs
+    Ok(s.jobs
         .into_iter()
         .map(Job::from)
         .filter(Job::is_done)
-        .collect();
-    jobs.sort_by_key(|j| std::cmp::Reverse(j.end_time.number));
-    Ok(jobs)
+        .collect())
 }
 
 #[cfg(test)]
@@ -204,9 +201,10 @@ mod tests {
     }
 
     #[test]
-    fn keeps_only_finished_jobs_newest_first() {
-        let ids: Vec<u64> = fixture().iter().map(|j| j.job_id).collect();
-        assert_eq!(ids, [4123420, 4123390, 4123400, 4123380, 4123370]);
+    fn keeps_only_finished_jobs() {
+        let mut ids: Vec<u64> = fixture().iter().map(|j| j.job_id).collect();
+        ids.sort();
+        assert_eq!(ids, [4123370, 4123380, 4123390, 4123400, 4123420]);
     }
 
     #[test]

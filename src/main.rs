@@ -1,9 +1,11 @@
 mod cluster;
+mod config;
 mod jobs;
 mod logs;
 mod sacct;
 mod slurm;
 mod source;
+mod table;
 mod tui;
 
 use std::path::PathBuf;
@@ -12,6 +14,7 @@ use anyhow::Result;
 use clap::Parser;
 
 use source::Source;
+use table::View;
 use tui::Tab;
 
 /// slurm top: watch your Slurm jobs and the cluster's partitions.
@@ -46,7 +49,13 @@ struct Cli {
 fn main() -> Result<()> {
     let cli = Cli::parse();
     let source = Source::choose(cli.ssh, cli.fixtures)?;
+    let path = config::path();
     if cli.once {
+        // Same columns and sort as the TUI; a broken config falls back to the defaults.
+        let saved = path
+            .as_deref()
+            .and_then(|p| config::load(p).map_err(|e| eprintln!("stop: {e:#}")).ok())
+            .unwrap_or_default();
         let table = match cli.tab {
             Tab::Jobs => {
                 let queue = source.fetch_jobs()?;
@@ -54,17 +63,28 @@ fn main() -> Result<()> {
                     0 => Vec::new(),
                     secs => source.fetch_done(secs)?,
                 };
-                slurm::render_plain(&jobs::COLUMNS, &queue.rows(&queue.with_done(&done)))
+                let (view, _) = View::new(jobs::COLUMNS, &saved.jobs);
+                let mut listed = queue.with_done(&done);
+                view.sort(jobs::COLUMNS, &mut listed, &queue.now());
+                slurm::render_plain(
+                    &view.names(jobs::COLUMNS),
+                    &view.rows(jobs::COLUMNS, &listed, &queue.now()),
+                )
             }
-            Tab::Cluster => slurm::render_plain(
-                &cluster::PARTITION_COLUMNS,
-                &source.fetch_cluster()?.partition_rows(),
-            ),
+            Tab::Cluster => {
+                let cluster = source.fetch_cluster()?;
+                let (view, _) = View::new(cluster::PARTITION_COLUMNS, &saved.partitions);
+                let partitions = cluster.sorted_partitions(&view);
+                slurm::render_plain(
+                    &view.names(cluster::PARTITION_COLUMNS),
+                    &view.rows(cluster::PARTITION_COLUMNS, &partitions, &cluster),
+                )
+            }
         };
         print!("{table}");
         return Ok(());
     }
-    tui::run(source, cli.tab, cli.since, !cli.no_mouse)
+    tui::run(source, cli.tab, cli.since, !cli.no_mouse, path)
 }
 
 /// `30m`, `24h` or `7d` in seconds; a bare `0` is allowed.

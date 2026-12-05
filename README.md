@@ -38,13 +38,21 @@ Add `--once` to print the table and exit.
 | `g` `G`            | jump to the top of the logs, or follow new output |
 | `c`                | show or hide finished jobs                        |
 | `enter`            | open the job's logs full screen, `esc` to go back |
+| `<` `>`            | sort by the previous or next column               |
+| `i`                | reverse the sort                                  |
+| `o`                | pick columns and sort for the table               |
 | `v`                | in full-screen logs, show raw control characters  |
 | `r`                | refresh                                           |
 | `?`                | list every key                                    |
 | `q` or `ctrl+c`    | quit                                              |
 
-Click a tab or a row to select it, and use the wheel to scroll. To select text,
-hold Fn while dragging in macOS Terminal, Option in iTerm2 or Shift in most
-Linux terminals, or start with `--no-mouse`.
+Click a tab or a row to select it, click a column header to sort by it (again
+to reverse), and use the wheel to scroll. To select text, hold Fn while
+dragging in macOS Terminal, Option in iTerm2 or Shift in most Linux terminals,
+or start with `--no-mouse`.
+
+In the `o` list, `x` shows or hides a column, `J` `K` move it, and `s` sorts by
+it (again to reverse). Your columns and sort are saved to `~/.config/stop/config.toml`, or under
+`$XDG_CONFIG_HOME` when it is set. `--once` uses them too.
 
 Run tests with `cargo test` and lint with `cargo clippy --all-targets`.
