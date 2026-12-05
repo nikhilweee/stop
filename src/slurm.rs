@@ -85,15 +85,23 @@ pub fn fmt_minutes(limit: SlurmNum) -> String {
     }
 }
 
+/// Local wall time, e.g. `Dec 04 13:18`.
+pub fn fmt_wall(ts: SlurmNum) -> Option<String> {
+    let t = ts.value().filter(|&t| t > 0)?;
+    Some(
+        Local
+            .timestamp_opt(t, 0)
+            .single()
+            .map_or_else(|| t.to_string(), |d| d.format("%b %d %H:%M").to_string()),
+    )
+}
+
 /// Local wall time plus how far it is from `now`, e.g. `Dec 04 13:18 (5:02 ago)`.
 pub fn fmt_time(ts: SlurmNum, now: i64) -> String {
-    let Some(t) = ts.value().filter(|&t| t > 0) else {
+    let Some(wall) = fmt_wall(ts) else {
         return "-".to_string();
     };
-    let wall = Local
-        .timestamp_opt(t, 0)
-        .single()
-        .map_or_else(|| t.to_string(), |d| d.format("%b %d %H:%M").to_string());
+    let t = ts.number;
     let delta = t - now;
     if delta >= 0 {
         format!("{wall} (in {})", fmt_secs(delta))

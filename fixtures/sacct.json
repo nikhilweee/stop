@@ -1,0 +1,1087 @@
+{
+  "jobs": [
+    {
+      "account": "research",
+      "array": {
+        "job_id": 0,
+        "limits": {
+          "max": {
+            "running": {
+              "tasks": 0
+            }
+          }
+        },
+        "task_id": {
+          "set": false,
+          "infinite": false,
+          "number": 0
+        },
+        "task": ""
+      },
+      "cluster": "demo",
+      "derived_exit_code": {
+        "status": [
+          "SUCCESS"
+        ],
+        "return_code": {
+          "set": true,
+          "infinite": false,
+          "number": 0
+        },
+        "signal": {
+          "id": {
+            "set": false,
+            "infinite": false,
+            "number": 0
+          },
+          "name": ""
+        }
+      },
+      "exit_code": {
+        "status": [
+          "ERROR"
+        ],
+        "return_code": {
+          "set": true,
+          "infinite": false,
+          "number": 1
+        },
+        "signal": {
+          "id": {
+            "set": false,
+            "infinite": false,
+            "number": 0
+          },
+          "name": ""
+        }
+      },
+      "group": "users",
+      "job_id": 4123370,
+      "name": "train-smoke",
+      "nodes": "node009",
+      "partition": "gpu",
+      "qos": "normal",
+      "state": {
+        "current": [
+          "FAILED"
+        ],
+        "reason": "None"
+      },
+      "stderr": "",
+      "stderr_expanded": "",
+      "stdout": "/home/alice/projects/isaac/logs/smoke-4123370.out",
+      "stdout_expanded": "/home/alice/projects/isaac/logs/smoke-4123370.out",
+      "submit_line": "sbatch smoke.sbatch",
+      "time": {
+        "elapsed": 360,
+        "eligible": 1796330000,
+        "end": 1796330460,
+        "limit": {
+          "set": true,
+          "infinite": false,
+          "number": 30
+        },
+        "start": 1796330100,
+        "submission": 1796330000,
+        "suspended": 0
+      },
+      "tres": {
+        "allocated": [
+          {
+            "type": "cpu",
+            "name": "",
+            "id": 1,
+            "count": 8
+          },
+          {
+            "type": "mem",
+            "name": "",
+            "id": 2,
+            "count": 65536
+          },
+          {
+            "type": "node",
+            "name": "",
+            "id": 4,
+            "count": 1
+          },
+          {
+            "type": "billing",
+            "name": "",
+            "id": 5,
+            "count": 8
+          },
+          {
+            "type": "gres",
+            "name": "gpu",
+            "id": 1001,
+            "count": 1
+          },
+          {
+            "type": "gres",
+            "name": "gpu:l40s",
+            "id": 1002,
+            "count": 1
+          }
+        ],
+        "requested": [
+          {
+            "type": "cpu",
+            "name": "",
+            "id": 1,
+            "count": 8
+          },
+          {
+            "type": "mem",
+            "name": "",
+            "id": 2,
+            "count": 65536
+          },
+          {
+            "type": "node",
+            "name": "",
+            "id": 4,
+            "count": 1
+          },
+          {
+            "type": "billing",
+            "name": "",
+            "id": 5,
+            "count": 8
+          },
+          {
+            "type": "gres",
+            "name": "gpu",
+            "id": 1001,
+            "count": 1
+          },
+          {
+            "type": "gres",
+            "name": "gpu:l40s",
+            "id": 1002,
+            "count": 1
+          }
+        ]
+      },
+      "user": "alice",
+      "working_directory": "/home/alice/projects/isaac"
+    },
+    {
+      "account": "research",
+      "array": {
+        "job_id": 0,
+        "limits": {
+          "max": {
+            "running": {
+              "tasks": 0
+            }
+          }
+        },
+        "task_id": {
+          "set": false,
+          "infinite": false,
+          "number": 0
+        },
+        "task": ""
+      },
+      "cluster": "demo",
+      "derived_exit_code": {
+        "status": [
+          "SUCCESS"
+        ],
+        "return_code": {
+          "set": true,
+          "infinite": false,
+          "number": 0
+        },
+        "signal": {
+          "id": {
+            "set": false,
+            "infinite": false,
+            "number": 0
+          },
+          "name": ""
+        }
+      },
+      "exit_code": {
+        "status": [
+          "ERROR"
+        ],
+        "return_code": {
+          "set": true,
+          "infinite": false,
+          "number": 0
+        },
+        "signal": {
+          "id": {
+            "set": false,
+            "infinite": false,
+            "number": 0
+          },
+          "name": ""
+        }
+      },
+      "group": "users",
+      "job_id": 4123380,
+      "name": "sweep_lr_old",
+      "nodes": "node010",
+      "partition": "gpu",
+      "qos": "normal",
+      "state": {
+        "current": [
+          "TIMEOUT"
+        ],
+        "reason": "None"
+      },
+      "stderr": "",
+      "stderr_expanded": "",
+      "stdout": "/home/alice/projects/sweep/slurm-4123380.out",
+      "stdout_expanded": "/home/alice/projects/sweep/slurm-4123380.out",
+      "submit_line": "sbatch lr.sbatch",
+      "time": {
+        "elapsed": 3600,
+        "eligible": 1796336000,
+        "end": 1796343600,
+        "limit": {
+          "set": true,
+          "infinite": false,
+          "number": 60
+        },
+        "start": 1796340000,
+        "submission": 1796336000,
+        "suspended": 0
+      },
+      "tres": {
+        "allocated": [
+          {
+            "type": "cpu",
+            "name": "",
+            "id": 1,
+            "count": 16
+          },
+          {
+            "type": "mem",
+            "name": "",
+            "id": 2,
+            "count": 131072
+          },
+          {
+            "type": "node",
+            "name": "",
+            "id": 4,
+            "count": 1
+          },
+          {
+            "type": "billing",
+            "name": "",
+            "id": 5,
+            "count": 16
+          },
+          {
+            "type": "gres",
+            "name": "gpu",
+            "id": 1001,
+            "count": 2
+          },
+          {
+            "type": "gres",
+            "name": "gpu:l40s",
+            "id": 1002,
+            "count": 2
+          }
+        ],
+        "requested": [
+          {
+            "type": "cpu",
+            "name": "",
+            "id": 1,
+            "count": 16
+          },
+          {
+            "type": "mem",
+            "name": "",
+            "id": 2,
+            "count": 131072
+          },
+          {
+            "type": "node",
+            "name": "",
+            "id": 4,
+            "count": 1
+          },
+          {
+            "type": "billing",
+            "name": "",
+            "id": 5,
+            "count": 16
+          },
+          {
+            "type": "gres",
+            "name": "gpu",
+            "id": 1001,
+            "count": 2
+          },
+          {
+            "type": "gres",
+            "name": "gpu:l40s",
+            "id": 1002,
+            "count": 2
+          }
+        ]
+      },
+      "user": "alice",
+      "working_directory": "/home/alice/projects/sweep"
+    },
+    {
+      "account": "research",
+      "array": {
+        "job_id": 0,
+        "limits": {
+          "max": {
+            "running": {
+              "tasks": 0
+            }
+          }
+        },
+        "task_id": {
+          "set": false,
+          "infinite": false,
+          "number": 0
+        },
+        "task": ""
+      },
+      "cluster": "demo",
+      "derived_exit_code": {
+        "status": [
+          "SUCCESS"
+        ],
+        "return_code": {
+          "set": true,
+          "infinite": false,
+          "number": 0
+        },
+        "signal": {
+          "id": {
+            "set": false,
+            "infinite": false,
+            "number": 0
+          },
+          "name": ""
+        }
+      },
+      "exit_code": {
+        "status": [
+          "SUCCESS"
+        ],
+        "return_code": {
+          "set": true,
+          "infinite": false,
+          "number": 0
+        },
+        "signal": {
+          "id": {
+            "set": false,
+            "infinite": false,
+            "number": 0
+          },
+          "name": ""
+        }
+      },
+      "group": "users",
+      "job_id": 4123390,
+      "name": "eval-checkpoint",
+      "nodes": "node014",
+      "partition": "gpu",
+      "qos": "normal",
+      "state": {
+        "current": [
+          "COMPLETED"
+        ],
+        "reason": "None"
+      },
+      "stderr": "",
+      "stderr_expanded": "",
+      "stdout": "/home/alice/projects/isaac/logs/eval-4123390.out",
+      "stdout_expanded": "/home/alice/projects/isaac/logs/eval-4123390.out",
+      "submit_line": "sbatch eval.sbatch",
+      "time": {
+        "elapsed": 2700,
+        "eligible": 1796357900,
+        "end": 1796360700,
+        "limit": {
+          "set": true,
+          "infinite": false,
+          "number": 120
+        },
+        "start": 1796358000,
+        "submission": 1796357900,
+        "suspended": 0
+      },
+      "tres": {
+        "allocated": [
+          {
+            "type": "cpu",
+            "name": "",
+            "id": 1,
+            "count": 32
+          },
+          {
+            "type": "mem",
+            "name": "",
+            "id": 2,
+            "count": 262144
+          },
+          {
+            "type": "node",
+            "name": "",
+            "id": 4,
+            "count": 1
+          },
+          {
+            "type": "billing",
+            "name": "",
+            "id": 5,
+            "count": 32
+          },
+          {
+            "type": "gres",
+            "name": "gpu",
+            "id": 1001,
+            "count": 4
+          },
+          {
+            "type": "gres",
+            "name": "gpu:a100",
+            "id": 1002,
+            "count": 4
+          }
+        ],
+        "requested": [
+          {
+            "type": "cpu",
+            "name": "",
+            "id": 1,
+            "count": 32
+          },
+          {
+            "type": "mem",
+            "name": "",
+            "id": 2,
+            "count": 262144
+          },
+          {
+            "type": "node",
+            "name": "",
+            "id": 4,
+            "count": 1
+          },
+          {
+            "type": "billing",
+            "name": "",
+            "id": 5,
+            "count": 32
+          },
+          {
+            "type": "gres",
+            "name": "gpu",
+            "id": 1001,
+            "count": 4
+          },
+          {
+            "type": "gres",
+            "name": "gpu:a100",
+            "id": 1002,
+            "count": 4
+          }
+        ]
+      },
+      "user": "alice",
+      "working_directory": "/home/alice/projects/isaac"
+    },
+    {
+      "account": "research",
+      "array": {
+        "job_id": 0,
+        "limits": {
+          "max": {
+            "running": {
+              "tasks": 0
+            }
+          }
+        },
+        "task_id": {
+          "set": false,
+          "infinite": false,
+          "number": 0
+        },
+        "task": ""
+      },
+      "cluster": "demo",
+      "derived_exit_code": {
+        "status": [
+          "SUCCESS"
+        ],
+        "return_code": {
+          "set": true,
+          "infinite": false,
+          "number": 0
+        },
+        "signal": {
+          "id": {
+            "set": false,
+            "infinite": false,
+            "number": 0
+          },
+          "name": ""
+        }
+      },
+      "exit_code": {
+        "status": [
+          "SIGNALED"
+        ],
+        "return_code": {
+          "set": false,
+          "infinite": false,
+          "number": 0
+        },
+        "signal": {
+          "id": {
+            "set": true,
+            "infinite": false,
+            "number": 9
+          },
+          "name": "KILL"
+        }
+      },
+      "group": "users",
+      "job_id": 4123400,
+      "name": "preprocess",
+      "nodes": "node005",
+      "partition": "cpu",
+      "qos": "normal",
+      "state": {
+        "current": [
+          "OUT_OF_MEMORY"
+        ],
+        "reason": "None"
+      },
+      "stderr": "/home/alice/projects/data/prep-4123400.err",
+      "stderr_expanded": "/home/alice/projects/data/prep-4123400.err",
+      "stdout": "/home/alice/projects/data/prep-4123400.out",
+      "stdout_expanded": "/home/alice/projects/data/prep-4123400.out",
+      "submit_line": "sbatch prep.sbatch",
+      "time": {
+        "elapsed": 2000,
+        "eligible": 1796354900,
+        "end": 1796357000,
+        "limit": {
+          "set": true,
+          "infinite": false,
+          "number": 240
+        },
+        "start": 1796355000,
+        "submission": 1796354900,
+        "suspended": 0
+      },
+      "tres": {
+        "allocated": [
+          {
+            "type": "cpu",
+            "name": "",
+            "id": 1,
+            "count": 16
+          },
+          {
+            "type": "mem",
+            "name": "",
+            "id": 2,
+            "count": 65536
+          },
+          {
+            "type": "node",
+            "name": "",
+            "id": 4,
+            "count": 1
+          },
+          {
+            "type": "billing",
+            "name": "",
+            "id": 5,
+            "count": 16
+          }
+        ],
+        "requested": [
+          {
+            "type": "cpu",
+            "name": "",
+            "id": 1,
+            "count": 16
+          },
+          {
+            "type": "mem",
+            "name": "",
+            "id": 2,
+            "count": 65536
+          },
+          {
+            "type": "node",
+            "name": "",
+            "id": 4,
+            "count": 1
+          },
+          {
+            "type": "billing",
+            "name": "",
+            "id": 5,
+            "count": 16
+          }
+        ]
+      },
+      "user": "alice",
+      "working_directory": "/home/alice/projects/data"
+    },
+    {
+      "account": "research",
+      "array": {
+        "job_id": 0,
+        "limits": {
+          "max": {
+            "running": {
+              "tasks": 0
+            }
+          }
+        },
+        "task_id": {
+          "set": false,
+          "infinite": false,
+          "number": 0
+        },
+        "task": ""
+      },
+      "cluster": "demo",
+      "derived_exit_code": {
+        "status": [
+          "SUCCESS"
+        ],
+        "return_code": {
+          "set": true,
+          "infinite": false,
+          "number": 0
+        },
+        "signal": {
+          "id": {
+            "set": false,
+            "infinite": false,
+            "number": 0
+          },
+          "name": ""
+        }
+      },
+      "exit_code": {
+        "status": [
+          "SUCCESS"
+        ],
+        "return_code": {
+          "set": true,
+          "infinite": false,
+          "number": 0
+        },
+        "signal": {
+          "id": {
+            "set": false,
+            "infinite": false,
+            "number": 0
+          },
+          "name": ""
+        }
+      },
+      "group": "users",
+      "job_id": 4123420,
+      "name": "debug-shell",
+      "nodes": "None assigned",
+      "partition": "cpu",
+      "qos": "normal",
+      "state": {
+        "current": [
+          "CANCELLED"
+        ],
+        "reason": "None"
+      },
+      "stderr": "",
+      "stderr_expanded": "",
+      "stdout": "/home/alice/slurm-4123420.out",
+      "stdout_expanded": "/home/alice/slurm-4123420.out",
+      "submit_line": "sbatch --wrap 'sleep infinity'",
+      "time": {
+        "elapsed": 0,
+        "eligible": 1796362900,
+        "end": 1796363000,
+        "limit": {
+          "set": true,
+          "infinite": false,
+          "number": 60
+        },
+        "start": 4294967294,
+        "submission": 1796362900,
+        "suspended": 0
+      },
+      "tres": {
+        "allocated": [],
+        "requested": [
+          {
+            "type": "cpu",
+            "name": "",
+            "id": 1,
+            "count": 2
+          },
+          {
+            "type": "mem",
+            "name": "",
+            "id": 2,
+            "count": 8192
+          },
+          {
+            "type": "node",
+            "name": "",
+            "id": 4,
+            "count": 1
+          },
+          {
+            "type": "billing",
+            "name": "",
+            "id": 5,
+            "count": 2
+          }
+        ]
+      },
+      "user": "alice",
+      "working_directory": "/home/alice"
+    },
+    {
+      "account": "research",
+      "array": {
+        "job_id": 0,
+        "limits": {
+          "max": {
+            "running": {
+              "tasks": 0
+            }
+          }
+        },
+        "task_id": {
+          "set": false,
+          "infinite": false,
+          "number": 0
+        },
+        "task": ""
+      },
+      "cluster": "demo",
+      "derived_exit_code": {
+        "status": [
+          "SUCCESS"
+        ],
+        "return_code": {
+          "set": true,
+          "infinite": false,
+          "number": 0
+        },
+        "signal": {
+          "id": {
+            "set": false,
+            "infinite": false,
+            "number": 0
+          },
+          "name": ""
+        }
+      },
+      "exit_code": {
+        "status": [
+          "SUCCESS"
+        ],
+        "return_code": {
+          "set": true,
+          "infinite": false,
+          "number": 0
+        },
+        "signal": {
+          "id": {
+            "set": false,
+            "infinite": false,
+            "number": 0
+          },
+          "name": ""
+        }
+      },
+      "group": "users",
+      "job_id": 4123456,
+      "name": "isaac-train",
+      "nodes": "node017",
+      "partition": "gpu",
+      "qos": "normal",
+      "state": {
+        "current": [
+          "RUNNING"
+        ],
+        "reason": "None"
+      },
+      "stderr": "",
+      "stderr_expanded": "",
+      "stdout": "/home/alice/projects/isaac/logs/train-4123456.out",
+      "stdout_expanded": "/home/alice/projects/isaac/logs/train-4123456.out",
+      "submit_line": "sbatch train.sbatch",
+      "time": {
+        "elapsed": 0,
+        "eligible": 1796358000,
+        "end": 0,
+        "limit": {
+          "set": true,
+          "infinite": false,
+          "number": 480
+        },
+        "start": 1796358565,
+        "submission": 1796358000,
+        "suspended": 0
+      },
+      "tres": {
+        "allocated": [
+          {
+            "type": "cpu",
+            "name": "",
+            "id": 1,
+            "count": 16
+          },
+          {
+            "type": "mem",
+            "name": "",
+            "id": 2,
+            "count": 131072
+          },
+          {
+            "type": "node",
+            "name": "",
+            "id": 4,
+            "count": 1
+          },
+          {
+            "type": "billing",
+            "name": "",
+            "id": 5,
+            "count": 16
+          },
+          {
+            "type": "gres",
+            "name": "gpu",
+            "id": 1001,
+            "count": 2
+          },
+          {
+            "type": "gres",
+            "name": "gpu:h100",
+            "id": 1002,
+            "count": 2
+          }
+        ],
+        "requested": [
+          {
+            "type": "cpu",
+            "name": "",
+            "id": 1,
+            "count": 16
+          },
+          {
+            "type": "mem",
+            "name": "",
+            "id": 2,
+            "count": 131072
+          },
+          {
+            "type": "node",
+            "name": "",
+            "id": 4,
+            "count": 1
+          },
+          {
+            "type": "billing",
+            "name": "",
+            "id": 5,
+            "count": 16
+          },
+          {
+            "type": "gres",
+            "name": "gpu",
+            "id": 1001,
+            "count": 2
+          },
+          {
+            "type": "gres",
+            "name": "gpu:h100",
+            "id": 1002,
+            "count": 2
+          }
+        ]
+      },
+      "user": "alice",
+      "working_directory": "/home/alice/projects/isaac"
+    },
+    {
+      "account": "research",
+      "array": {
+        "job_id": 0,
+        "limits": {
+          "max": {
+            "running": {
+              "tasks": 0
+            }
+          }
+        },
+        "task_id": {
+          "set": false,
+          "infinite": false,
+          "number": 0
+        },
+        "task": ""
+      },
+      "cluster": "demo",
+      "derived_exit_code": {
+        "status": [
+          "SUCCESS"
+        ],
+        "return_code": {
+          "set": true,
+          "infinite": false,
+          "number": 0
+        },
+        "signal": {
+          "id": {
+            "set": false,
+            "infinite": false,
+            "number": 0
+          },
+          "name": ""
+        }
+      },
+      "exit_code": {
+        "status": [
+          "SUCCESS"
+        ],
+        "return_code": {
+          "set": true,
+          "infinite": false,
+          "number": 0
+        },
+        "signal": {
+          "id": {
+            "set": false,
+            "infinite": false,
+            "number": 0
+          },
+          "name": ""
+        }
+      },
+      "group": "users",
+      "job_id": 4123501,
+      "name": "sweep_lr",
+      "nodes": "None assigned",
+      "partition": "gpu",
+      "qos": "normal",
+      "state": {
+        "current": [
+          "PENDING"
+        ],
+        "reason": "None"
+      },
+      "stderr": "",
+      "stderr_expanded": "",
+      "stdout": "/home/alice/projects/sweep/slurm-4123501.out",
+      "stdout_expanded": "/home/alice/projects/sweep/slurm-4123501.out",
+      "submit_line": "sbatch lr.sbatch",
+      "time": {
+        "elapsed": 0,
+        "eligible": 1796363100,
+        "end": 0,
+        "limit": {
+          "set": true,
+          "infinite": false,
+          "number": 1440
+        },
+        "start": 0,
+        "submission": 1796363100,
+        "suspended": 0
+      },
+      "tres": {
+        "allocated": [],
+        "requested": [
+          {
+            "type": "cpu",
+            "name": "",
+            "id": 1,
+            "count": 8
+          },
+          {
+            "type": "mem",
+            "name": "",
+            "id": 2,
+            "count": 65536
+          },
+          {
+            "type": "node",
+            "name": "",
+            "id": 4,
+            "count": 1
+          },
+          {
+            "type": "billing",
+            "name": "",
+            "id": 5,
+            "count": 8
+          },
+          {
+            "type": "gres",
+            "name": "gpu",
+            "id": 1001,
+            "count": 1
+          },
+          {
+            "type": "gres",
+            "name": "gpu:l40s",
+            "id": 1002,
+            "count": 1
+          }
+        ]
+      },
+      "user": "alice",
+      "working_directory": "/home/alice/projects/sweep"
+    }
+  ],
+  "meta": {
+    "plugin": {
+      "type": "",
+      "name": "",
+      "data_parser": "data_parser/v0.0.45",
+      "accounting_storage": "accounting_storage/slurmdbd"
+    },
+    "client": {
+      "source": "",
+      "user": "alice",
+      "group": "users"
+    },
+    "command": [
+      "sacct",
+      "-X",
+      "--json",
+      "-S",
+      "now-86400"
+    ],
+    "slurm": {
+      "version": {
+        "major": "26",
+        "micro": "4",
+        "minor": "05"
+      },
+      "release": "26.05.4",
+      "cluster": "demo"
+    }
+  },
+  "errors": [],
+  "warnings": []
+}

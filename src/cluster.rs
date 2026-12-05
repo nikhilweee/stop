@@ -181,6 +181,9 @@ pub struct Usage {
 
 pub struct PartitionSummary {
     pub name: String,
+    /// The synthetic first row covering every node once; partitions often share nodes,
+    /// so summing the real rows would count them twice.
+    pub all: bool,
     pub state: String,
     pub max_time: SlurmNum,
     /// Indexes into `Cluster::nodes`.
@@ -203,17 +206,25 @@ impl Cluster {
             .context("parsing scontrol show nodes --json output")?;
         check_errors("scontrol show nodes", &nodes.errors)?;
 
-        let partitions = parts
-            .partitions
-            .into_iter()
-            .map(|p| PartitionSummary {
-                nodes: (0..nodes.nodes.len())
-                    .filter(|&i| nodes.nodes[i].partitions.contains(&p.name))
-                    .collect(),
-                state: p.partition.state.join("+"),
-                max_time: p.maximums.time,
-                name: p.name,
-            })
+        let all = PartitionSummary {
+            name: "all".to_string(),
+            all: true,
+            state: String::new(),
+            max_time: SlurmNum::default(),
+            nodes: (0..nodes.nodes.len()).collect(),
+        };
+        let partitions = std::iter::once(all)
+            .chain(parts.partitions.into_iter().map(|p| {
+                PartitionSummary {
+                    nodes: (0..nodes.nodes.len())
+                        .filter(|&i| nodes.nodes[i].partitions.contains(&p.name))
+                        .collect(),
+                    all: false,
+                    state: p.partition.state.join("+"),
+                    max_time: p.maximums.time,
+                    name: p.name,
+                }
+            }))
             .collect();
         Ok(Cluster {
             user: nodes.meta.client.user,
@@ -281,8 +292,32 @@ impl Cluster {
         nodes
     }
 
+    fn is_all(&self, partition: usize) -> bool {
+        self.partitions.get(partition).is_some_and(|p| p.all)
+    }
+
+    /// The node table's header: the all row adds which partitions each node is in, before
+    /// Reason, which is mostly empty and so the right column to give up width.
+    pub fn node_columns(&self, partition: usize) -> Vec<&'static str> {
+        let mut columns = NODE_COLUMNS.to_vec();
+        if self.is_all(partition) {
+            columns.insert(columns.len() - 1, "Partitions");
+        }
+        columns
+    }
+
     pub fn node_rows(&self, partition: usize) -> Rows {
-        self.nodes_of(partition).iter().map(|n| n.row()).collect()
+        let all = self.is_all(partition);
+        self.nodes_of(partition)
+            .iter()
+            .map(|n| {
+                let mut row = n.row();
+                if all {
+                    row.insert(row.len() - 1, n.partitions.join(","));
+                }
+                row
+            })
+            .collect()
     }
 }
 
@@ -328,10 +363,7 @@ mod tests {
         let rows = c.partition_rows();
         let gpu = rows.iter().find(|r| r[0] == "gpu").unwrap();
         // Node counts by class must add up to the partition's node count.
-        let sum: usize = gpu[3..7]
-            .iter()
-            .map(|s| s.parse::<usize>().unwrap())
-            .sum();
+        let sum: usize = gpu[3..7].iter().map(|s| s.parse::<usize>().unwrap()).sum();
         assert_eq!(sum.to_string(), gpu[2]);
         assert!(gpu[9].contains("h100"), "{gpu:?}");
         assert_eq!(gpu[10], "16:00:00");

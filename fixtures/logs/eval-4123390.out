@@ -1,0 +1,3 @@
+loading checkpoint ckpt/epoch3.pt
+success rate 0.84 over 200 episodes
+done

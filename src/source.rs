@@ -12,8 +12,9 @@ use anyhow::{Context, Result, bail};
 
 use crate::{
     cluster::Cluster,
-    jobs::Squeue,
-    logs::{LogTarget, TAIL_BYTES},
+    jobs::{Job, Squeue},
+    logs::LogTarget,
+    sacct,
 };
 
 /// Host to ssh into when `squeue` is not on `PATH` and no flag is given.
@@ -25,22 +26,32 @@ const SEPARATOR: &str = "\n@@stop-separator@@\n";
 #[derive(Debug, Clone, Copy)]
 enum Query {
     Jobs,
+    /// Jobs that ended in the last this many seconds.
+    Done(u64),
     Partitions,
     Nodes,
 }
 
 impl Query {
-    fn argv(self) -> &'static [&'static str] {
-        match self {
+    fn argv(self) -> Vec<String> {
+        let argv: &[&str] = match self {
             Query::Jobs => &["squeue", "--me", "--json"],
+            // -X: one line per job, not per step. sacct reads seconds when no unit is given.
+            Query::Done(secs) => {
+                return ["sacct", "-X", "--json", "-S", &format!("now-{secs}")]
+                    .map(String::from)
+                    .to_vec();
+            }
             Query::Partitions => &["scontrol", "show", "partitions", "--json"],
             Query::Nodes => &["scontrol", "show", "nodes", "--json"],
-        }
+        };
+        argv.iter().map(|s| s.to_string()).collect()
     }
 
     fn fixture(self) -> &'static str {
         match self {
             Query::Jobs => "squeue.json",
+            Query::Done(_) => "sacct.json",
             Query::Partitions => "partitions.json",
             Query::Nodes => "nodes.json",
         }
@@ -81,27 +92,38 @@ impl Source {
         Squeue::parse(&json)
     }
 
+    /// Jobs that ended within `secs`, newest first.
+    pub fn fetch_done(&self, secs: u64) -> Result<Vec<Job>> {
+        let [json] = self.query([Query::Done(secs)])?;
+        sacct::parse(&json)
+    }
+
     pub fn fetch_cluster(&self) -> Result<Cluster> {
         let [partitions, nodes] = self.query([Query::Partitions, Query::Nodes])?;
         Cluster::parse(&partitions, &nodes)
     }
 
-    /// The last `TAIL_BYTES` of each log file. A missing or unreadable file yields its error
+    /// The last `target.bytes` of each log file. A missing or unreadable file yields its error
     /// text instead of failing the whole fetch, since stdout often exists before stderr.
     pub fn tail(&self, target: &LogTarget) -> Result<Vec<String>> {
         let paths = target.files.iter().map(|(_, p)| p.as_str());
         match self {
-            Source::Local => Ok(paths.map(|p| tail_file(Path::new(p))).collect()),
+            Source::Local => Ok(paths
+                .map(|p| tail_file(Path::new(p), target.bytes))
+                .collect()),
             // Fixture jobs point at cluster paths; serve their basenames from <dir>/logs.
             Source::Fixtures(dir) => Ok(paths
                 .map(|p| {
                     let name = Path::new(p).file_name().unwrap_or_default();
-                    tail_file(&dir.join("logs").join(name))
+                    tail_file(&dir.join("logs").join(name), target.bytes)
                 })
                 .collect()),
             Source::Ssh(host) => {
                 let remote = paths
-                    .map(|p| format!("tail -c {TAIL_BYTES} -- {} 2>&1 || true", shell_quote(p)))
+                    .map(|p| {
+                        let bytes = target.bytes;
+                        format!("tail -c {bytes} -- {} 2>&1 || true", shell_quote(p))
+                    })
                     .collect::<Vec<_>>()
                     .join(&format!(
                         " ; printf '{}' ; ",
@@ -129,8 +151,8 @@ impl Source {
             Source::Local => queries
                 .iter()
                 .map(|q| {
-                    let (bin, args) = q.argv().split_first().unwrap();
-                    run(Command::new(bin).args(args))
+                    let argv = q.argv();
+                    run(Command::new(&argv[0]).args(&argv[1..]))
                 })
                 .collect::<Result<_>>()?,
             Source::Ssh(host) => {
@@ -162,14 +184,15 @@ fn run(cmd: &mut Command) -> Result<String> {
         let msg = stderr.trim().lines().last().unwrap_or("no stderr");
         bail!("{program} failed ({}): {msg}", out.status);
     }
-    String::from_utf8(out.stdout).context("command output is not UTF-8")
+    // A byte-count tail can start mid-character.
+    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
-fn tail_file(path: &Path) -> String {
+fn tail_file(path: &Path, tail: u64) -> String {
     let read = || -> std::io::Result<String> {
         let mut file = File::open(path)?;
         let len = file.metadata()?.len();
-        file.seek(SeekFrom::Start(len.saturating_sub(TAIL_BYTES)))?;
+        file.seek(SeekFrom::Start(len.saturating_sub(tail)))?;
         let mut bytes = Vec::new();
         file.read_to_end(&mut bytes)?;
         Ok(String::from_utf8_lossy(&bytes).into_owned())
@@ -200,6 +223,7 @@ mod tests {
     fn fixture_logs_resolve_by_basename() {
         let target = LogTarget {
             job_id: 1,
+            bytes: crate::logs::TAIL_BYTES,
             files: vec![
                 ("stdout", "/home/x/logs/train-4123456.out".into()),
                 ("stderr", "/home/x/missing.err".into()),
