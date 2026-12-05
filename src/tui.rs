@@ -144,6 +144,29 @@ impl Views {
     }
 }
 
+/// Each table's filter text, by `Which`. Kept for the session only.
+#[derive(Default)]
+struct Filters([String; 3]);
+
+impl Filters {
+    fn get(&self, which: Which) -> &str {
+        &self.0[which as usize]
+    }
+
+    fn get_mut(&mut self, which: Which) -> &mut String {
+        &mut self.0[which as usize]
+    }
+}
+
+/// `title  [/gpu] 3 of 9` while a filter is set.
+fn filtered(title: String, filter: &str, shown: usize, total: usize) -> String {
+    if filter.is_empty() {
+        title
+    } else {
+        format!("{title}  [/{filter}] {shown} of {total}")
+    }
+}
+
 /// The `o` overlay: one table's columns, with a cursor.
 struct Options {
     which: Which,
@@ -214,6 +237,9 @@ pub struct App {
     help: bool,
     options: Option<Options>,
     views: Views,
+    filters: Filters,
+    /// The table whose filter is being typed in the bottom bar.
+    typing: Option<Which>,
     /// Where picks are saved; none in tests.
     config_path: Option<PathBuf>,
     config_error: Option<String>,
@@ -265,6 +291,8 @@ impl App {
             help: false,
             options: None,
             views: Views::new(&Config::default()).0,
+            filters: Filters::default(),
+            typing: None,
             config_path: None,
             config_error: None,
             job_table: TableState::default(),
@@ -329,7 +357,13 @@ impl App {
     }
 
     fn listed(&self) -> Vec<&Job> {
-        listed(&self.jobs, &self.done, self.show_done, &self.views.jobs)
+        listed(
+            &self.jobs,
+            &self.done,
+            self.show_done,
+            &self.views.jobs,
+            self.filters.get(Which::Jobs),
+        )
     }
 
     fn job_ids(&self) -> Vec<u64> {
@@ -415,7 +449,7 @@ impl App {
     /// Partitions as listed.
     fn partition_names(&self) -> Vec<String> {
         self.cluster.data.as_ref().map_or_else(Vec::new, |c| {
-            c.sorted_partitions(&self.views.partitions)
+            c.sorted_partitions(&self.views.partitions, self.filters.get(Which::Partitions))
                 .iter()
                 .map(|p| p.name.clone())
                 .collect()
@@ -427,10 +461,15 @@ impl App {
         let Some(c) = &self.cluster.data else {
             return Vec::new();
         };
-        let parts = c.sorted_partitions(&self.views.partitions);
+        let parts =
+            c.sorted_partitions(&self.views.partitions, self.filters.get(Which::Partitions));
         match self.partition_table.selected().and_then(|i| parts.get(i)) {
             Some(p) => c
-                .sorted_nodes(p, &self.views.nodes)
+                .sorted_nodes(
+                    p,
+                    &cluster::node_view(&self.views.nodes, p),
+                    self.filters.get(Which::Nodes),
+                )
                 .iter()
                 .map(|n| n.name.clone())
                 .collect(),
@@ -443,6 +482,10 @@ impl App {
     }
 
     pub fn on_key(&mut self, code: KeyCode) -> Option<Action> {
+        if let Some(which) = self.typing {
+            self.on_filter_key(which, code);
+            return None;
+        }
         if self.help {
             if matches!(code, KeyCode::Esc | KeyCode::Char('q' | '?')) {
                 self.help = false;
@@ -462,6 +505,12 @@ impl App {
         }
         match code {
             KeyCode::Char('q') => return Some(Action::Quit),
+            KeyCode::Char('/') => self.typing = Some(self.which()),
+            KeyCode::Esc => {
+                let which = self.which();
+                self.filters.get_mut(which).clear();
+                self.resort();
+            }
             KeyCode::Char('o') => {
                 self.options = Some(Options {
                     which: self.which(),
@@ -509,6 +558,24 @@ impl App {
             _ => {}
         }
         None
+    }
+
+    /// The table narrows as each key is typed; enter keeps the filter, esc drops it.
+    fn on_filter_key(&mut self, which: Which, code: KeyCode) {
+        let filter = self.filters.get_mut(which);
+        match code {
+            KeyCode::Enter => self.typing = None,
+            KeyCode::Esc => {
+                filter.clear();
+                self.typing = None;
+            }
+            KeyCode::Backspace => {
+                filter.pop();
+            }
+            KeyCode::Char(c) => filter.push(c),
+            _ => {}
+        }
+        self.resort();
     }
 
     /// Changes show at once; the file is written when the overlay closes.
@@ -735,16 +802,21 @@ impl App {
                 }
             }
             (Tab::Jobs, Focus::Bottom) => {
-                " ←/→ tabs  tab panel  G follow  enter full screen  o options  ? help  q quit"
+                " ←/→ tabs  tab panel  G follow  enter full screen  / filter  o options  ? help  q quit"
             }
             (Tab::Jobs, Focus::Top) => {
-                " ←/→ tabs  tab panel  enter logs  c finished  o options  ? help  q quit"
+                " ←/→ tabs  tab panel  enter logs  c finished  / filter  o options  ? help  q quit"
             }
-            _ => " ←/→ tabs  tab panel  r refresh  o options  ? help  q quit",
+            _ => " ←/→ tabs  tab panel  / filter  o options  ? help  q quit",
         };
-        let status_line = match error {
-            Some(e) => Line::from(format!(" error: {e}")).fg(Color::Red),
-            None => Line::from(hints).dim(),
+        let status_line = match (self.typing, error) {
+            (Some(which), _) => {
+                let prompt = format!(" /{}", self.filters.get(which));
+                frame.set_cursor_position((status.x + prompt.chars().count() as u16, status.y));
+                Line::from(prompt)
+            }
+            (None, Some(e)) => Line::from(format!(" error: {e}")).fg(Color::Red),
+            (None, None) => Line::from(hints).dim(),
         };
         frame.render_widget(status_line, status);
         if let Some(options) = &self.options {
@@ -802,7 +874,9 @@ impl App {
 
         // Field borrows, so the table state below can still be borrowed mutably.
         let view = &self.views.jobs;
-        let jobs = listed(&self.jobs, &self.done, self.show_done, view);
+        let filter = self.filters.get(Which::Jobs);
+        let jobs = listed(&self.jobs, &self.done, self.show_done, view, filter);
+        let all = listed(&self.jobs, &self.done, self.show_done, view, "");
         let (rows, (r, pd)) = self.jobs.data.as_ref().map_or_else(
             || (Vec::new(), (0, 0)),
             |q| (view.rows(jobs::COLUMNS, &jobs, &q.now()), q.counts()),
@@ -810,13 +884,12 @@ impl App {
         let done = if !self.show_done {
             "· done hidden".to_string()
         } else {
-            let n = jobs.iter().filter(|j| j.is_done()).count();
+            let n = all.iter().filter(|j| j.is_done()).count();
             format!("· {n} done ({})", fmt_age(self.since))
         };
-        let block = panel(
-            format!("Jobs  {r} running · {pd} pending {done}"),
-            focused_top,
-        );
+        let title = format!("Jobs  {r} running · {pd} pending {done}");
+        let block = panel(filtered(title, filter, jobs.len(), all.len()), focused_top);
+        let no_matches = jobs.is_empty() && !filter.is_empty();
         let (table, header) = data_table(
             view.header(jobs::COLUMNS),
             &view.names(jobs::COLUMNS),
@@ -843,6 +916,9 @@ impl App {
         );
         self.hits.top_header = with_columns(header, view.visible());
         frame.render_stateful_widget(table.block(block), top, &mut self.job_table);
+        if no_matches {
+            draw_no_matches(frame, top);
+        }
 
         let block = panel("Details".into(), !focused_top);
         let details_area = block.inner(bottom);
@@ -992,11 +1068,14 @@ impl App {
             return;
         };
         let view = &self.views.partitions;
-        let parts = c.sorted_partitions(view);
+        let filter = self.filters.get(Which::Partitions);
+        let parts = c.sorted_partitions(view, filter);
         let rows = view.rows(PARTITION_COLUMNS, &parts, c);
         // The all row is not a partition.
+        let total = c.partitions.len().saturating_sub(1);
+        let shown = parts.len().saturating_sub(1);
         let block = panel(
-            format!("Partitions ({})", parts.len().saturating_sub(1)),
+            filtered(format!("Partitions ({total})"), filter, shown, total),
             focused_top,
         );
         let (table, header) = data_table(
@@ -1033,13 +1112,16 @@ impl App {
             frame.render_widget(panel("Nodes".into(), !focused_top), bottom);
             return;
         };
-        let nodes = c.sorted_nodes(p, &self.views.nodes);
-        let title = if p.all {
-            format!("All nodes ({})", nodes.len())
-        } else {
-            format!("Nodes in {} ({})", p.name, nodes.len())
-        };
         let view = cluster::node_view(&self.views.nodes, p);
+        let filter = self.filters.get(Which::Nodes);
+        let nodes = c.sorted_nodes(p, &view, filter);
+        let total = p.nodes.len();
+        let title = if p.all {
+            format!("All nodes ({total})")
+        } else {
+            format!("Nodes in {} ({total})", p.name)
+        };
+        let title = filtered(title, filter, nodes.len(), total);
         // Usage is shown by the bars, so only the State cell carries the state color.
         let (table, header) = data_table(
             view.header(NODE_COLUMNS),
@@ -1074,7 +1156,21 @@ impl App {
             bottom,
             &mut self.node_table,
         );
+        if nodes.is_empty() && !filter.is_empty() {
+            draw_no_matches(frame, bottom);
+        }
     }
+}
+
+/// Under the header of a table the filter emptied.
+fn draw_no_matches(frame: &mut Frame, area: Rect) {
+    let line = Rect {
+        y: area.y + TABLE_CHROME,
+        height: 1,
+        ..area
+    }
+    .intersection(area);
+    frame.render_widget(Paragraph::new(" No matches").dim(), line);
 }
 
 /// Pairs each header range with the column it shows.
@@ -1109,6 +1205,8 @@ const HELP: &[(&str, &[(&str, &str)])] = &[
             ("< >", "sort by previous/next column"),
             ("i", "reverse the sort"),
             ("o", "pick columns and sort"),
+            ("/", "filter rows, enter to keep"),
+            ("esc", "clear the filter"),
         ],
     ),
     (
@@ -1170,17 +1268,22 @@ fn draw_help(frame: &mut Frame) {
     } else {
         2
     };
-    let per_column = total.div_ceil(columns);
-    let mut stacks: Vec<Vec<Line>> = vec![Vec::new()];
-    for group in groups {
-        let room = stacks.len() < columns;
-        let last = stacks.last_mut().unwrap();
-        if room && !last.is_empty() && last.len() + group.len() > per_column {
-            stacks.push(group);
-        } else {
-            last.extend(group);
-        }
+    // Split the groups where the taller side is shortest.
+    let split = if columns == 1 {
+        groups.len()
+    } else {
+        (1..groups.len())
+            .min_by_key(|&k| {
+                let left: usize = groups[..k].iter().map(Vec::len).sum();
+                left.max(total - left)
+            })
+            .unwrap_or(groups.len())
+    };
+    let mut stacks: Vec<Vec<Line>> = vec![Vec::new(), Vec::new()];
+    for (i, group) in groups.into_iter().enumerate() {
+        stacks[usize::from(i >= split)].extend(group);
     }
+    stacks.retain(|s| !s.is_empty());
     let widths: Vec<usize> = stacks
         .iter()
         .map(|s| s.iter().map(Line::width).max().unwrap_or(0) + 2)
@@ -1258,12 +1361,13 @@ fn modal(frame: &mut Frame, mut lines: Vec<Line<'static>>) {
     frame.render_widget(Paragraph::new(lines).block(block), rect);
 }
 
-/// The queue and, when shown, finished jobs, sorted: the rows of the Jobs table.
+/// The queue and, when shown, finished jobs, filtered and sorted: the rows of the Jobs table.
 fn listed<'a>(
     jobs: &'a Feed<Squeue>,
     done: &'a Feed<Vec<Job>>,
     show_done: bool,
     view: &View,
+    filter: &str,
 ) -> Vec<&'a Job> {
     let Some(q) = &jobs.data else {
         return Vec::new();
@@ -1273,6 +1377,7 @@ fn listed<'a>(
         _ => &[],
     };
     let mut listed = q.with_done(done);
+    view.filter(jobs::COLUMNS, &mut listed, &q.now(), filter);
     view.sort(jobs::COLUMNS, &mut listed, &q.now());
     listed
 }
@@ -2407,5 +2512,81 @@ mod tests {
             assert!(text.contains(group), "{group}\n{text}");
         }
         assert!(text.contains("pick columns and sort"), "{text}");
+    }
+
+    fn type_filter(app: &mut App, text: &str) {
+        app.on_key(KeyCode::Char('/'));
+        for c in text.chars() {
+            app.on_key(KeyCode::Char(c));
+        }
+    }
+
+    #[test]
+    fn slash_filters_the_jobs_table_as_you_type() {
+        let mut app = app(Tab::Jobs);
+        type_filter(&mut app, "GPU fail");
+        let text = text(&render(&mut app));
+        let status = text.lines().last().unwrap();
+        assert!(status.starts_with(" /GPU fail"), "{status}");
+        assert_eq!(app.job_ids(), [4123370], "both words, any column, any case");
+        assert!(text.contains("[/GPU fail] 1 of 9"), "{text}");
+        assert!(
+            text.contains("2 running · 2 pending · 5 done"),
+            "totals stay\n{text}"
+        );
+        assert_eq!(app.selected_job, Some(4123370), "cursor moves to a match");
+        app.on_key(KeyCode::Char('x'));
+        assert!(text_of(&mut app, 30).contains("No matches"));
+        app.on_key(KeyCode::Backspace);
+        app.on_key(KeyCode::Enter);
+        assert_eq!(app.typing, None);
+        app.on_key(KeyCode::Char('q'));
+        assert_eq!(
+            app.filters.get(Which::Jobs),
+            "GPU fail",
+            "q is not typed once applied"
+        );
+        assert_eq!(app.on_key(KeyCode::Esc), None, "esc clears, never quits");
+        assert_eq!(app.job_ids().len(), 9);
+        assert_eq!(app.selected_job, Some(4123370), "cursor stays put");
+    }
+
+    #[test]
+    fn esc_while_typing_drops_the_filter() {
+        let mut app = app(Tab::Jobs);
+        type_filter(&mut app, "q?o");
+        assert_eq!(
+            app.filters.get(Which::Jobs),
+            "q?o",
+            "keys are text while typing"
+        );
+        assert!(!app.help && app.options.is_none());
+        app.on_key(KeyCode::Esc);
+        assert_eq!((app.typing, app.filters.get(Which::Jobs)), (None, ""));
+    }
+
+    #[test]
+    fn cluster_filters_keep_all_and_persist_across_partitions() {
+        let mut app = app(Tab::Cluster);
+        type_filter(&mut app, "large");
+        app.on_key(KeyCode::Enter);
+        assert_eq!(app.partition_names(), ["all", "gpu-large"]);
+        assert!(text_of(&mut app, 30).contains("Partitions (3)  [/large] 1 of 3"));
+        app.on_key(KeyCode::Tab);
+        type_filter(&mut app, "h100");
+        app.on_key(KeyCode::Enter);
+        let all = app.node_names().len();
+        app.on_key(KeyCode::Tab);
+        app.on_key(KeyCode::Char('j'));
+        assert_eq!(app.selected_partition.as_deref(), Some("gpu-large"));
+        assert_eq!(app.filters.get(Which::Nodes), "h100");
+        assert!(app.node_names().len() <= all);
+        let text = text_of(&mut app, 30);
+        assert!(text.contains("[/h100]"), "{text}");
+        let status = text.lines().last().unwrap();
+        assert!(
+            status.contains("/ filter") && !status.contains("refresh"),
+            "{status}"
+        );
     }
 }

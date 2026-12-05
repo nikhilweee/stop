@@ -74,7 +74,7 @@ fn main() -> Result<()> {
             Tab::Cluster => {
                 let cluster = source.fetch_cluster()?;
                 let (view, _) = View::new(cluster::PARTITION_COLUMNS, &saved.partitions);
-                let partitions = cluster.sorted_partitions(&view);
+                let partitions = cluster.sorted_partitions(&view, "");
                 slurm::render_plain(
                     &view.names(cluster::PARTITION_COLUMNS),
                     &view.rows(cluster::PARTITION_COLUMNS, &partitions, &cluster),

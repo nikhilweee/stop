@@ -378,15 +378,23 @@ impl Cluster {
         p.nodes.iter().map(|&i| &self.nodes[i])
     }
 
-    /// Partitions as listed: all first, the rest sorted by `view`.
-    pub fn sorted_partitions(&self, view: &View) -> Vec<&PartitionSummary> {
+    /// Partitions as listed: all first whatever the filter, the rest filtered and sorted.
+    pub fn sorted_partitions(&self, view: &View, filter: &str) -> Vec<&PartitionSummary> {
         let (all, mut rest): (Vec<_>, Vec<_>) = self.partitions.iter().partition(|p| p.all);
+        view.filter(PARTITION_COLUMNS, &mut rest, self, filter);
         view.sort(PARTITION_COLUMNS, &mut rest, self);
         all.into_iter().chain(rest).collect()
     }
 
-    pub fn sorted_nodes<'a>(&'a self, p: &'a PartitionSummary, view: &View) -> Vec<&'a Node> {
+    /// Pass the `node_view` of `p`, so the filter only sees the columns on screen.
+    pub fn sorted_nodes<'a>(
+        &'a self,
+        p: &'a PartitionSummary,
+        view: &View,
+        filter: &str,
+    ) -> Vec<&'a Node> {
         let mut nodes: Vec<&Node> = self.nodes_in(p).collect();
+        view.filter(NODE_COLUMNS, &mut nodes, &(), filter);
         view.sort(NODE_COLUMNS, &mut nodes, &());
         nodes
     }
@@ -475,7 +483,7 @@ mod tests {
                 ..Saved::default()
             };
             let view = View::new(PARTITION_COLUMNS, &saved).0;
-            c.sorted_partitions(&view)
+            c.sorted_partitions(&view, "")
                 .iter()
                 .map(|p| p.name.as_str())
                 .collect::<Vec<_>>()
@@ -494,7 +502,7 @@ mod tests {
                 sort: sort.into(),
                 ..Saved::default()
             };
-            c.sorted_nodes(all, &View::new(NODE_COLUMNS, &saved).0)
+            c.sorted_nodes(all, &View::new(NODE_COLUMNS, &saved).0, "")
         };
         let names = nodes("");
         assert!(names.windows(2).all(|w| w[0].name <= w[1].name), "by name");
@@ -523,5 +531,20 @@ mod tests {
         );
         assert!(!names("gpu").contains(&"Partitions"));
         assert!(!names("all").contains(&"Features"), "off by default");
+    }
+
+    #[test]
+    fn filters_keep_all_and_match_nodes() {
+        let c = fixture();
+        let view = default_view(PARTITION_COLUMNS);
+        let names: Vec<&str> = c
+            .sorted_partitions(&view, "large")
+            .iter()
+            .map(|p| p.name.as_str())
+            .collect();
+        assert_eq!(names, ["all", "gpu-large"]);
+        let nodes = default_view(NODE_COLUMNS);
+        let h100 = c.sorted_nodes(partition(&c, "all"), &nodes, "H100");
+        assert!(!h100.is_empty() && h100.iter().all(|n| n.gres.contains("h100")));
     }
 }

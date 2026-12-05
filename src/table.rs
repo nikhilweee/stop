@@ -216,6 +216,34 @@ impl View {
             .collect()
     }
 
+    /// Keeps items whose shown cells contain every word of `filter`, ignoring case.
+    pub fn filter<T: ?Sized, C: ?Sized>(
+        &self,
+        columns: &[Column<T, C>],
+        items: &mut Vec<&T>,
+        ctx: &C,
+        filter: &str,
+    ) {
+        let words: Vec<String> = filter
+            .split(' ')
+            .filter(|w| !w.is_empty())
+            .map(str::to_lowercase)
+            .collect();
+        if words.is_empty() {
+            return;
+        }
+        let visible = self.visible();
+        items.retain(|item| {
+            let cells: Vec<String> = visible
+                .iter()
+                .map(|&i| (columns[i].cell)(item, ctx).to_lowercase())
+                .collect();
+            words
+                .iter()
+                .all(|w| cells.iter().any(|c| c.contains(w.as_str())))
+        });
+    }
+
     /// Stable, so ties keep the order the items came in.
     pub fn sort<T: ?Sized, C: ?Sized>(&self, columns: &[Column<T, C>], items: &mut [&T], ctx: &C) {
         let key = columns[self.sort].key;
@@ -334,5 +362,20 @@ mod tests {
         v.toggle(0);
         v.toggle(1);
         assert_eq!(v.visible(), [1]);
+    }
+
+    #[test]
+    fn filter_needs_every_word_in_some_shown_cell() {
+        let items: Vec<Pair> = vec![(12, "Alpha"), (3, "beta"), (31, "alphabet")];
+        let v = view(Saved::default());
+        let kept = |f: &str| {
+            let mut refs: Vec<&Pair> = items.iter().collect();
+            v.filter(COLUMNS, &mut refs, &(), f);
+            refs.iter().map(|p| p.0).collect::<Vec<_>>()
+        };
+        assert_eq!(kept(""), [12, 3, 31]);
+        assert_eq!(kept("ALPHA"), [12, 31]);
+        assert_eq!(kept("alpha 3"), [31], "both words, any column");
+        assert_eq!(kept("gamma"), Vec::<i64>::new());
     }
 }

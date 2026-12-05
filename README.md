@@ -41,6 +41,8 @@ Add `--once` to print the table and exit.
 | `<` `>`            | sort by the previous or next column               |
 | `i`                | reverse the sort                                  |
 | `o`                | pick columns and sort for the table               |
+| `/`                | filter rows as you type, `enter` keeps the filter |
+| `esc`              | clear the filter                                  |
 | `v`                | in full-screen logs, show raw control characters  |
 | `r`                | refresh                                           |
 | `?`                | list every key                                    |
