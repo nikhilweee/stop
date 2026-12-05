@@ -31,9 +31,9 @@ use crate::{
     config::{self, Config},
     jobs::{self, Job, Squeue},
     logs::{FULL_TAIL_BYTES, LogTarget, Logs, TAIL_BYTES},
-    slurm::{Rows, column_widths},
+    slurm::column_widths,
     source::Source,
-    table::View,
+    table::{Column, View},
 };
 
 const REFRESH: Duration = Duration::from_secs(5);
@@ -89,6 +89,16 @@ impl Which {
             Which::Jobs => jobs::COLUMNS.iter().map(|c| c.name).collect(),
             Which::Partitions => PARTITION_COLUMNS.iter().map(|c| c.name).collect(),
             Which::Nodes => NODE_COLUMNS.iter().map(|c| c.name).collect(),
+        }
+    }
+
+    /// The column that absorbs spare width, and the columns drawn with usage bars.
+    fn layout(self) -> (&'static str, &'static [&'static str]) {
+        match self {
+            Which::Jobs => ("Name", &[]),
+            Which::Partitions => ("GPU types", &["CPUs", "GPUs"]),
+            // Reason is mostly empty, so it gives up width first.
+            Which::Nodes => ("Reason", &["CPUs", "Mem(G)", "GPUs"]),
         }
     }
 
@@ -751,6 +761,8 @@ impl App {
         ])
         .areas(frame.area());
 
+        // Each view fills in what it draws; nothing stale is left to click.
+        self.hits = Hits::default();
         self.draw_title(frame, title);
         match self.tab {
             _ if self.full_logs => self.draw_full_logs(frame, body),
@@ -840,21 +852,17 @@ impl App {
             Layout::vertical([Constraint::Min(JOBS_MIN_HEIGHT), Constraint::Percentage(60)])
                 .areas(area);
         let focused_top = self.focus == Focus::Top;
-        self.hits = Hits {
-            tabs: std::mem::take(&mut self.hits.tabs),
-            top,
-            bottom,
-            ..Hits::default()
-        };
+        (self.hits.top, self.hits.bottom) = (top, bottom);
 
         // Field borrows, so the table state below can still be borrowed mutably.
         let Pane { view, filter, .. } = &self.panes[Which::Jobs];
         let jobs = listed(&self.jobs, &self.done, self.show_done, view, filter);
         let all = listed(&self.jobs, &self.done, self.show_done, view, "");
-        let (rows, (r, pd)) = self.jobs.data.as_ref().map_or_else(
-            || (Vec::new(), (0, 0)),
-            |q| (view.rows(jobs::COLUMNS, &jobs, &q.now()), q.counts()),
-        );
+        let (now, (r, pd)) = self
+            .jobs
+            .data
+            .as_ref()
+            .map_or((0, (0, 0)), |q| (q.now(), q.counts()));
         let done = if !self.show_done {
             "· done hidden".to_string()
         } else {
@@ -864,31 +872,28 @@ impl App {
         let title = format!("Jobs  {r} running · {pd} pending {done}");
         let block = panel(filtered(title, filter, jobs.len(), all.len()), focused_top);
         let no_matches = jobs.is_empty() && !filter.is_empty();
-        let (table, header) = data_table(
-            view.header(jobs::COLUMNS),
-            &view.names(jobs::COLUMNS),
-            rows,
-            "Name",
-            top,
-            focused_top,
-            &[],
-            |r, column| {
-                if column != "State" {
-                    return Look::default();
+        let grid = Grid {
+            view,
+            columns: jobs::COLUMNS,
+            items: &jobs,
+            ctx: &now,
+        };
+        let (table, header) = data_table(Which::Jobs, grid, top, focused_top, |r, column| {
+            if column != "State" {
+                return Look::default();
+            }
+            match jobs[r].state() {
+                "RUNNING" => Look::fg(Color::Green),
+                "PENDING" => Look::fg(Color::Yellow),
+                "COMPLETED" => Look::fg(Color::Gray),
+                "CANCELLED" => Look::fg(Color::DarkGray),
+                "FAILED" | "TIMEOUT" | "OUT_OF_MEMORY" | "NODE_FAIL" | "BOOT_FAIL" => {
+                    Look::fg(Color::Red)
                 }
-                match jobs[r].state() {
-                    "RUNNING" => Look::fg(Color::Green),
-                    "PENDING" => Look::fg(Color::Yellow),
-                    "COMPLETED" => Look::fg(Color::Gray),
-                    "CANCELLED" => Look::fg(Color::DarkGray),
-                    "FAILED" | "TIMEOUT" | "OUT_OF_MEMORY" | "NODE_FAIL" | "BOOT_FAIL" => {
-                        Look::fg(Color::Red)
-                    }
-                    _ => Look::fg(Color::Gray),
-                }
-            },
-        );
-        self.hits.top_header = with_columns(header, view.visible());
+                _ => Look::fg(Color::Gray),
+            }
+        });
+        self.hits.top_header = header;
         let state = &mut self.panes[Which::Jobs].state;
         frame.render_stateful_widget(table.block(block), top, state);
         if no_matches {
@@ -1008,11 +1013,7 @@ impl App {
         let block = panel(format!("{title}{mode}"), true);
         let inner = block.inner(area);
         frame.render_widget(block, area);
-        self.hits = Hits {
-            tabs: std::mem::take(&mut self.hits.tabs),
-            logs: inner,
-            ..Hits::default()
-        };
+        self.hits.logs = inner;
         self.draw_logs(frame, inner, self.verbatim);
     }
 
@@ -1020,12 +1021,7 @@ impl App {
         let [top, bottom] =
             Layout::vertical([Constraint::Percentage(40), Constraint::Fill(1)]).areas(area);
         let focused_top = self.focus == Focus::Top;
-        self.hits = Hits {
-            tabs: std::mem::take(&mut self.hits.tabs),
-            top,
-            bottom,
-            ..Hits::default()
-        };
+        (self.hits.top, self.hits.bottom) = (top, bottom);
 
         let Some(c) = &self.cluster.data else {
             frame.render_widget(panel("Partitions".into(), focused_top), top);
@@ -1034,7 +1030,6 @@ impl App {
         };
         let Pane { view, filter, .. } = &self.panes[Which::Partitions];
         let parts = c.sorted_partitions(view, filter);
-        let rows = view.rows(PARTITION_COLUMNS, &parts, c);
         // The all row is not a partition.
         let total = c.partitions.len().saturating_sub(1);
         let shown = parts.len().saturating_sub(1);
@@ -1042,34 +1037,31 @@ impl App {
             filtered(format!("Partitions ({total})"), filter, shown, total),
             focused_top,
         );
-        let (table, header) = data_table(
-            view.header(PARTITION_COLUMNS),
-            &view.names(PARTITION_COLUMNS),
-            rows,
-            "GPU types",
-            top,
-            focused_top,
-            &["CPUs", "GPUs"],
-            |r, column| {
-                let p = parts[r];
-                match column {
-                    "Partition" if p.all => Look {
-                        style: Style::new().dim(),
-                        usage: None,
-                    },
-                    "State" if p.state.is_empty() => Look::default(),
-                    "State" => Look::fg(if p.state == "UP" {
-                        Color::Green
-                    } else {
-                        Color::Red
-                    }),
-                    "CPUs" => Look::usage(c.usage(p).cpus),
-                    "GPUs" => Look::usage(c.usage(p).gpus),
-                    _ => Look::default(),
-                }
-            },
-        );
-        self.hits.top_header = with_columns(header, view.visible());
+        let grid = Grid {
+            view,
+            columns: PARTITION_COLUMNS,
+            items: &parts,
+            ctx: c,
+        };
+        let (table, header) = data_table(Which::Partitions, grid, top, focused_top, |r, column| {
+            let p = parts[r];
+            match column {
+                "Partition" if p.all => Look {
+                    style: Style::new().dim(),
+                    usage: None,
+                },
+                "State" if p.state.is_empty() => Look::default(),
+                "State" => Look::fg(if p.state == "UP" {
+                    Color::Green
+                } else {
+                    Color::Red
+                }),
+                "CPUs" => Look::usage(c.usage(p).cpus),
+                "GPUs" => Look::usage(c.usage(p).gpus),
+                _ => Look::default(),
+            }
+        });
+        self.hits.top_header = header;
         let state = &mut self.panes[Which::Partitions].state;
         frame.render_stateful_widget(table.block(block), top, state);
 
@@ -1089,31 +1081,28 @@ impl App {
         };
         let title = filtered(title, filter, nodes.len(), total);
         // Usage is shown by the bars, so only the State cell carries the state color.
-        let (table, header) = data_table(
-            view.header(NODE_COLUMNS),
-            &view.names(NODE_COLUMNS),
-            view.rows(NODE_COLUMNS, &nodes, &()),
-            "Reason",
-            bottom,
-            !focused_top,
-            &["CPUs", "Mem(G)", "GPUs"],
-            |r, column| {
-                let node = nodes[r];
-                match column {
-                    "State" => Look::fg(match node.class() {
-                        NodeClass::Idle => Color::Green,
-                        NodeClass::Mixed => Color::Yellow,
-                        NodeClass::Allocated => Color::Red,
-                        NodeClass::Unavailable => Color::DarkGray,
-                    }),
-                    "CPUs" => Look::usage((node.alloc_cpus, node.cpus)),
-                    "Mem(G)" => Look::usage((node.alloc_memory, node.real_memory)),
-                    "GPUs" => Look::usage(node.gpu_usage()),
-                    _ => Look::default(),
-                }
-            },
-        );
-        self.hits.bottom_header = with_columns(header, view.visible());
+        let grid = Grid {
+            view: &view,
+            columns: NODE_COLUMNS,
+            items: &nodes,
+            ctx: &(),
+        };
+        let (table, header) = data_table(Which::Nodes, grid, bottom, !focused_top, |r, column| {
+            let node = nodes[r];
+            match column {
+                "State" => Look::fg(match node.class() {
+                    NodeClass::Idle => Color::Green,
+                    NodeClass::Mixed => Color::Yellow,
+                    NodeClass::Allocated => Color::Red,
+                    NodeClass::Unavailable => Color::DarkGray,
+                }),
+                "CPUs" => Look::usage((node.alloc_cpus, node.cpus)),
+                "Mem(G)" => Look::usage((node.alloc_memory, node.real_memory)),
+                "GPUs" => Look::usage(node.gpu_usage()),
+                _ => Look::default(),
+            }
+        });
+        self.hits.bottom_header = header;
         frame.render_stateful_widget(
             table.block(panel(title, !focused_top)),
             bottom,
@@ -1134,15 +1123,6 @@ fn draw_no_matches(frame: &mut Frame, area: Rect) {
     }
     .intersection(area);
     frame.render_widget(Paragraph::new(" No matches").dim(), line);
-}
-
-/// Pairs each header range with the column it shows.
-fn with_columns(ranges: Vec<(u16, u16)>, visible: Vec<usize>) -> Vec<(u16, u16, usize)> {
-    ranges
-        .into_iter()
-        .zip(visible)
-        .map(|((x0, x1), c)| (x0, x1, c))
-        .collect()
 }
 
 /// Every key by where it works, for the `?` overlay. `G` stays upper case: it is shift+g.
@@ -1416,20 +1396,35 @@ fn usage_bar(used: u64, total: u64) -> Vec<Span<'static>> {
     ]
 }
 
-/// Content-sized columns with an inverted header; the `stretch` column absorbs spare
-/// width, or the last one when it is hidden. Columns in `bars` get room for a usage bar
-/// after their text. Also returns where each header cell is on screen, for clicks.
-#[allow(clippy::too_many_arguments)]
-fn data_table(
-    header: Vec<String>,
-    names: &[&str],
-    rows: Rows,
-    stretch: &str,
+/// One table's rows: the items, their columns and the user's pick of them.
+struct Grid<'a, T, C> {
+    view: &'a View,
+    columns: &'a [Column<T, C>],
+    items: &'a [&'a T],
+    ctx: &'a C,
+}
+
+/// Content-sized columns with an inverted header; the table's stretch column absorbs
+/// spare width, or the last one when it is hidden. Bar columns get room for a usage bar
+/// after their text. Also returns where each header cell is on screen with the column
+/// it shows, for clicks.
+fn data_table<T, C>(
+    which: Which,
+    grid: Grid<T, C>,
     area: Rect,
     focused: bool,
-    bars: &[&str],
     mut look: impl FnMut(usize, &str) -> Look,
-) -> (Table<'static>, Vec<(u16, u16)>) {
+) -> (Table<'static>, Vec<(u16, u16, usize)>) {
+    let Grid {
+        view,
+        columns,
+        items,
+        ctx,
+    } = grid;
+    let (stretch, bars) = which.layout();
+    let header = view.header(columns);
+    let names = view.names(columns);
+    let rows = view.rows(columns, items, ctx);
     let labels: Vec<&str> = header.iter().map(String::as_str).collect();
     let text_widths = column_widths(&labels, &rows);
     let stretch = names
@@ -1438,7 +1433,7 @@ fn data_table(
         .unwrap_or(names.len().saturating_sub(1));
     let widths: Vec<Constraint> = text_widths
         .iter()
-        .zip(names)
+        .zip(&names)
         .enumerate()
         .map(|(i, (&w, name))| {
             let w = if bars.contains(name) {
@@ -1464,7 +1459,7 @@ fn data_table(
         .map(|(r, row)| {
             let cells: Vec<Line> = row
                 .iter()
-                .zip(names)
+                .zip(&names)
                 .enumerate()
                 .map(|(c, (text, name))| {
                     let Look { style, usage } = look(r, name);
@@ -1490,7 +1485,11 @@ fn data_table(
     } else {
         Style::new().bold()
     };
-    let ranges = fitted.iter().map(|r| (r.x, r.x + r.width)).collect();
+    let ranges = fitted
+        .iter()
+        .zip(view.visible())
+        .map(|(r, c)| (r.x, r.x + r.width, c))
+        .collect();
     let table = Table::new(rows, widths)
         .header(Row::new(header).style(Style::new().bold().reversed()))
         .row_highlight_style(highlight)
